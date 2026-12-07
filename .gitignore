@@ -1,0 +1,7 @@
+# file generati
+__pycache__/
+*.pyc
+
+# sistema
+.DS_Store
+Thumbs.db
