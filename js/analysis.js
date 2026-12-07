@@ -1,12 +1,11 @@
-// Dall'audio ai parametri del piatto: livello, beat, frequenza dominante e pesi dei modi.
+// From audio to plate parameters: level, beat, dominant frequency and mode weights.
 //
-// Ogni modo k (ordinato per complessità) ha una frequenza propria f_k distribuita in
-// scala logaritmica su [fLow, fHigh]: un semitono più su ≈ un modo più complesso.
-// Modalità "spectrum": banco di filtri logaritmico, vincono i modi con più energia.
-// Modalità "pitch": nota dominante (Harmonic Product Spectrum) → un solo modo.
+// Each mode k (sorted by complexity) has a natural frequency f_k spread on a
+// log scale over [fLow, fHigh]: one semitone up ≈ a more complex mode.
+// "spectrum" mode: logarithmic filter bank, the modes with the most energy win.
+// "pitch" mode: dominant note (Harmonic Product Spectrum) → a single mode.
 
 const NOTES_EN = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const NOTES_IT = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
 
 export function noteOf(freq) {
   if (!(freq > 0)) return null;
@@ -15,7 +14,7 @@ export function noteOf(freq) {
   const cents = Math.round((midi - r) * 100);
   const pc = ((r % 12) + 12) % 12;
   const oct = Math.floor(r / 12) - 1;
-  return { midi, en: NOTES_EN[pc] + oct, it: NOTES_IT[pc] + oct, cents, chroma: pc };
+  return { midi, en: NOTES_EN[pc] + oct, cents, chroma: pc };
 }
 
 export class Analyzer {
@@ -40,7 +39,7 @@ export class Analyzer {
     this.lastKick = -10;
     this.lastFlux = -10;
     this.beats = 0;
-    // cambio di figura a tempo: voti accumulati tra un beat e l'altro
+    // beat-synced pattern change: votes accumulated between one beat and the next
     this.acc = new Float32Array(512);
     this.beatsSince = 0;
     this.lastCommit = 0;
@@ -51,7 +50,7 @@ export class Analyzer {
       live: false, energy: 0, kick: 0, levelDb: -120, gated: false, gate: -62,
       freq: 0, note: null, dom: -1, weights: this.w, K: 0, hue: 0.55,
     };
-    // modo iniziale, per avere subito una figura
+    // initial mode, so there is a pattern right away
     this.w[10] = 1;
     this.target[10] = 1;
   }
@@ -76,7 +75,7 @@ export class Analyzer {
     }
   }
 
-  // modalità dimostrativa senza audio: cicla tra alcune figure
+  // demo mode without audio: cycles through a few patterns
   idle(dt, P, K) {
     this.time += dt;
     const seq = [7, 15, 24, 11, 33, 19, 28, 40];
@@ -123,7 +122,7 @@ export class Analyzer {
     f.live = true;
     f.K = K;
 
-    // ---- livello (RMS) con auto-livello sul picco recente e soglia di rumore
+    // ---- level (RMS) with auto-level on the recent peak and a noise gate
     let s = 0;
     for (let i = 0; i < this.td.length; i++) s += this.td[i] * this.td[i];
     const rms = Math.sqrt(s / this.td.length);
@@ -131,9 +130,9 @@ export class Analyzer {
     this.peak = Math.max(levelDb, this.peak - 4 * dt);
     const gate = P.gate;
     const gated = levelDb > gate;
-    // auto-livello: l'energia è relativa al picco recente (finestra di 20 dB), non alla soglia.
-    // La soglia fa solo da interruttore, con 6 dB di dissolvenza: così un microfono piano
-    // muove la sabbia quanto uno forte, e le dinamiche della musica restano visibili.
+    // auto-level: energy is relative to the recent peak (20 dB window), not to the gate.
+    // The gate only acts as a switch, with a 6 dB fade: this way a quiet microphone
+    // moves the sand as much as a loud one, and the dynamics of the music stay visible.
     let e = 0;
     if (gated) {
       const fade = Math.min(1, (levelDb - gate) / 6);
@@ -147,14 +146,14 @@ export class Analyzer {
     f.levelDb = levelDb;
     f.gated = gated;
 
-    // ---- spettro lineare (fino a ~12 kHz)
+    // ---- linear spectrum (up to ~12 kHz)
     const bMax = Math.min(n - 2, Math.ceil(12000 / binHz));
     for (let b = 0; b <= bMax + 1; b++) lin[b] = Math.pow(10, Math.max(db[b], -140) * 0.1);
 
     // ---- beat
-    // 1) cassa: inviluppo sotto 150 Hz a blocchi di 256 campioni (~6 ms) negli ultimi ~90 ms.
-    //    Un colpo è una salita rapida rispetto ai ~45 ms precedenti, sopra una soglia adattiva.
-    //    Si esaminano tutti i blocchi arrivati dall'ultimo fotogramma: funziona anche a pochi fps.
+    // 1) kick: envelope below 150 Hz in blocks of 256 samples (~6 ms) over the last ~90 ms.
+    //    A hit is a fast rise relative to the previous ~45 ms, above an adaptive threshold.
+    //    Every block that arrived since the last frame is examined: works even at low fps.
     let kickHit = 0;
     const low = audio.analyserLow;
     if (low) {
@@ -168,7 +167,7 @@ export class Analyzer {
         for (let i = b * B, e = i + B; i < e; i++) sl += td[i] * td[i];
         eDb[b] = 10 * Math.log10(sl / B + 1e-12) + P.gain;
       }
-      // blocchi nuovi: dal tempo dell'audio se c'è (non dal dt del fotogramma, che è limitato)
+      // new blocks: from the audio clock if available (not from the frame dt, which is capped)
       const now = audio.ctx.currentTime;
       const el = now > 0 && this.lowT > 0 ? now - this.lowT : dt;
       this.lowT = now;
@@ -178,8 +177,8 @@ export class Analyzer {
       for (let b = nb - fresh; b < nb; b++) {
         let ref = Infinity;
         for (let j = b - 8 < 0 ? 0 : b - 8; j < b; j++) if (eDb[j] < ref) ref = eDb[j];
-        // il riferimento non scende sotto la media recente del basso meno 8 dB: i vuoti di un basso
-        // che batte (reese, due onde stonate) non devono sembrare l'attacco di una cassa
+        // the reference never drops below the recent bass average minus 8 dB: the dips of a beating
+        // bass (reese, two detuned waves) must not look like the attack of a kick
         if (ref < this.lowAvg - 8) ref = this.lowAvg - 8;
         this.lowAvg += (eDb[b] - this.lowAvg) * (1 - Math.exp(-bdt / 0.4));
         const rise = eDb[b] - ref;
@@ -195,7 +194,7 @@ export class Analyzer {
         }
       }
     }
-    // 2) spectral flux su tutto lo spettro: rullanti, clap, attacchi di accordi
+    // 2) spectral flux over the whole spectrum: snares, claps, chord attacks
     let flux = 0;
     const bFlux = Math.min(bMax, Math.ceil(5000 / binHz));
     for (let b = 3; b <= bFlux; b++) {
@@ -214,15 +213,15 @@ export class Analyzer {
       fluxHit = Math.min(1, (flux - thr) / (thr + 1e-3) + 0.5);
       this.lastFlux = this.time;
     }
-    // scossa: piena sulla cassa, metà sugli altri attacchi
+    // shake: full on the kick, half on the other attacks
     if (kickHit || fluxHit) this.kick = Math.max(this.kick, kickHit, fluxHit * 0.5);
     this.kick *= Math.exp(-dt / 0.12);
-    // il «beat» che scandisce i cambi di figura: la cassa, più gli attacchi lontani da una cassa
-    // (il rullante dell'hip hop lento, la musica senza cassa)
+    // the "beat" that paces pattern changes: the kick, plus attacks far from any kick
+    // (the snare in slow hip hop, music without a kick)
     const beatNow = kickHit > 0 || (fluxHit > 0 && this.time - this.lastKick > 0.6);
     if (beatNow) { this.lastOnset = this.time; this.beats++; }
 
-    // ---- frequenza di picco (per il display)
+    // ---- peak frequency (for the display)
     let pb = -1, pv = -1;
     const bLo = Math.max(2, Math.floor(40 / binHz)), bHi = Math.min(bMax, Math.ceil(8000 / binHz));
     for (let b = bLo; b <= bHi; b++) if (lin[b] > pv) { pv = lin[b]; pb = b; }
@@ -234,8 +233,8 @@ export class Analyzer {
       peakFreq = (pb + Math.max(-0.5, Math.min(0.5, off))) * binHz;
     }
 
-    // ---- scelta della figura. Libero: a ogni fotogramma. A tempo (sync = N): si accumulano i voti
-    // e la figura cambia solo ogni N beat, scegliendo ciò che è suonato di più nel frattempo.
+    // ---- pattern choice. Free: every frame. Beat-synced (sync = N): votes accumulate
+    // and the pattern changes only every N beats, picking what played the most in the meantime.
     const sync = P.sync | 0;
     if (gated) {
       if (P.mapping === 'pitch') {
@@ -254,9 +253,9 @@ export class Analyzer {
     }
     if (sync > 0) {
       if (beatNow) this.beatsSince++;
-      // senza beat (pausa, ambient) la figura cambia comunque, ogni N × 0,5 s
+      // with no beat (a pause, ambient) the pattern changes anyway, every N × 0.5 s
       const noBeat = this.time - this.lastOnset > 1.5;
-      // almeno 0,25 s tra due cambi: due attacchi ravvicinati non fanno saltare la figura avanti e indietro
+      // at least 0.25 s between two changes: two close attacks don't flip the pattern back and forth
       const due = this.beatsSince >= sync || (noBeat && this.time - this.lastCommit >= sync * 0.5);
       if (due && this.time - this.lastCommit >= 0.25) {
         if (P.mapping === 'pitch') {
@@ -296,21 +295,21 @@ export class Analyzer {
     for (let k = 0; k < K; k++) {
       const fc = P.fLow * Math.pow(ratio, k);
       const lo = fc / h, hi = fc * h;
-      // valore interpolato al centro + massimo dei bin nella banda
+      // interpolated value at the center + max of the bins in the band
       const t = fc / binHz, b = Math.floor(t), fr = t - b;
       let v = b + 1 <= bMax ? lin[b] * (1 - fr) + lin[b + 1] * fr : 0;
       const b0 = Math.ceil(lo / binHz), b1 = Math.min(bMax, Math.floor(hi / binHz));
       for (let j = b0; j <= b1; j++) if (lin[j] > v) v = lin[j];
-      // compensazione degli acuti (dB/ottava)
+      // treble compensation (dB/octave)
       v *= Math.pow(10, (P.tilt * Math.log2(fc / P.fLow)) / 10);
       raw[k] = v;
       if (v > rmax) rmax = v;
     }
     if (rmax <= 0) return;
-    // Salienza: ogni banda è confrontata con la propria media degli ultimi secondi.
-    // Così vince ciò che è nuovo (una nota della melodia, un accordo) e non ciò che è
-    // sempre forte (il basso tenuto), che altrimenti terrebbe ferma la figura per battute intere.
-    // Il pavimento (8% del massimo attuale) evita di esaltare dettagli troppo deboli.
+    // Salience: each band is compared with its own average over the last few seconds.
+    // That way what is new wins (a melody note, a chord), not what is
+    // always loud (a held bass), which would otherwise freeze the pattern for whole bars.
+    // The floor (8% of the current max) avoids boosting details that are too faint.
     const ta = 1 - Math.exp(-dt / 2.5);
     const floor = 0.08 * rmax;
     const beta = P.adapt ?? 0.5;
@@ -318,14 +317,14 @@ export class Analyzer {
     for (let k = 0; k < K; k++) {
       const v = raw[k];
       let sc = beta > 0 ? v / Math.pow((avg[k] + floor) / (rmax + floor), beta) : v;
-      if (k === this.dom) sc *= 1.3; // isteresi: il modo attuale resiste ai cambi
+      if (k === this.dom) sc *= 1.3; // hysteresis: the current mode resists changes
       E[k] = sc;
       if (sc > emax) emax = sc;
       avg[k] += (v - avg[k]) * ta;
     }
     if (emax <= 0) return;
     if (vote) {
-      // voto normalizzato: ogni fotogramma pesa uguale, i colpi forti non dominano
+      // normalized vote: every frame weighs the same, loud hits don't dominate
       const inv = dt / emax;
       for (let k = 0; k < K; k++) this.acc[k] += E[k] * inv;
     } else {
@@ -333,9 +332,9 @@ export class Analyzer {
     }
   }
 
-  // i migliori maxModes modi, con pesi resi più netti da sharp.
-  // Soppressione dei vicini: un picco che cade tra due bande (o il lobo della FFT)
-  // non deve accendere anche i modi adiacenti, altrimenti la figura si impasta.
+  // the best maxModes modes, with weights sharpened by sharp.
+  // Neighbor suppression: a peak that falls between two bands (or the FFT lobe)
+  // must not also light up the adjacent modes, otherwise the pattern gets muddy.
   _select(S, P, K) {
     let emax = 0;
     for (let k = 0; k < K; k++) if (S[k] > emax) emax = S[k];

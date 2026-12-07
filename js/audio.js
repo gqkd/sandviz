@@ -1,5 +1,5 @@
-// Sorgenti audio: microfono, file, audio di una scheda/schermo, generatore di toni.
-// Tutte confluiscono in un AnalyserNode. Il microfono NON va alle casse (niente feedback).
+// Audio sources: microphone, file, tab/screen audio, tone generator.
+// They all feed one AnalyserNode. The microphone is NOT sent to the speakers (no feedback).
 
 export class AudioEngine {
   constructor() {
@@ -29,8 +29,8 @@ export class AudioEngine {
       this.analyser.maxDecibels = -10;
       this.input = this.ctx.createGain();
       this.input.connect(this.analyser);
-      // ramo solo per la cassa: passa-basso a 150 Hz. L'analisi guarda l'inviluppo a blocchi di ~6 ms
-      // negli ultimi ~90 ms: l'FFT da 8192 dura ~170 ms e spalma l'attacco, da sola perdeva metà delle casse.
+      // kick-only branch: low-pass at 150 Hz. The analysis looks at the envelope in ~6 ms blocks
+      // over the last ~90 ms: the 8192-point FFT spans ~170 ms and smears the attack; alone it missed half the kicks.
       this.lowpass = this.ctx.createBiquadFilter();
       this.lowpass.type = 'lowpass';
       this.lowpass.frequency.value = 150;
@@ -54,11 +54,11 @@ export class AudioEngine {
 
   stop() {
     for (const n of this.nodes) {
-      try { n.disconnect(); } catch (_) { /* già scollegato */ }
+      try { n.disconnect(); } catch (_) { /* already disconnected */ }
     }
     this.nodes = [];
     if (this.osc) {
-      try { this.osc.stop(); } catch (_) { /* già fermo */ }
+      try { this.osc.stop(); } catch (_) { /* already stopped */ }
       this.osc = null;
     }
     if (this.stream) {
@@ -84,7 +84,7 @@ export class AudioEngine {
 
   async useMic(deviceId) {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('Microfono non disponibile: apri la pagina da http://localhost (contesto sicuro).');
+      throw new Error('Microphone unavailable: open the page from http://localhost (secure context).');
     }
     await this.ensure();
     const audio = {
@@ -101,7 +101,7 @@ export class AudioEngine {
     src.connect(this.input);
     this.nodes.push(src);
     this.kind = 'mic';
-    this.label = stream.getAudioTracks()[0]?.label || 'Microfono';
+    this.label = stream.getAudioTracks()[0]?.label || 'Microphone';
   }
 
   async useFile(file, audioEl) {
@@ -115,7 +115,7 @@ export class AudioEngine {
     const src = el._sandSrc;
     src.connect(this.input);
     src.connect(this.monitor);
-    // il MediaElementSource non va scollegato per sempre: lo ricolleghiamo a ogni uso
+    // the MediaElementSource must not stay disconnected for good: we reconnect it on every use
     this.nodes.push(src);
     await el.play();
     this.kind = 'file';
@@ -123,7 +123,7 @@ export class AudioEngine {
   }
 
   async useDisplay() {
-    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('Condivisione audio non supportata da questo browser.');
+    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('This browser cannot share audio.');
     await this.ensure();
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: true,
@@ -132,7 +132,7 @@ export class AudioEngine {
     });
     if (!stream.getAudioTracks().length) {
       stream.getTracks().forEach((t) => t.stop());
-      throw new Error('Nessuna traccia audio: nella finestra di condivisione spunta "Condividi audio".');
+      throw new Error('No audio track: in the sharing dialog, tick "Share audio".');
     }
     this.stop();
     stream.getVideoTracks().forEach((t) => t.stop());
@@ -141,7 +141,7 @@ export class AudioEngine {
     src.connect(this.input);
     this.nodes.push(src);
     this.kind = 'display';
-    this.label = stream.getAudioTracks()[0]?.label || 'Audio condiviso';
+    this.label = stream.getAudioTracks()[0]?.label || 'Shared audio';
     stream.getAudioTracks()[0].addEventListener('ended', () => {
       if (this.stream === stream) this.stop();
     });
@@ -163,7 +163,7 @@ export class AudioEngine {
     this.osc = osc;
     this.nodes.push(g);
     this.kind = 'tone';
-    this.label = 'Generatore di toni';
+    this.label = 'Tone generator';
   }
 
   setToneFreq(freq) {

@@ -14,7 +14,7 @@ const TAB_STORE = 'sandviz.tab';
 const qs = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
 
-// ---------------------------------------------------------------- stato
+// ---------------------------------------------------------------- state
 const P = { ...DEFAULTS };
 const snapshot = () => {
   const o = {};
@@ -25,7 +25,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   for (const k of Object.keys(DEFAULTS)) if (k in saved && typeof saved[k] === typeof DEFAULTS[k]) P[k] = saved[k];
   if (saved.custom && typeof saved.custom === 'object') P.custom = saved.custom;
-} catch (_) { /* storage non disponibile */ }
+} catch (_) { /* storage unavailable */ }
 if (!PROFILES[P.profile]) P.profile = 'custom';
 if (!P.custom) P.custom = snapshot();
 
@@ -33,7 +33,7 @@ let saveTimer = 0;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (_) { /* ignora */ }
+    try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (_) { /* ignore */ }
   }, 300);
 }
 
@@ -47,16 +47,16 @@ try {
 }
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
-  window.sandvizFatal?.('La scheda video si è azzerata',
-    'Il browser ha perso il contesto WebGL: il driver si è riavviato o la scheda video era sovraccarica (Volume 3D e raggi sono le parti più pesanti). Ricarica la pagina.');
+  window.sandvizFatal?.('The graphics card was reset',
+    'The browser lost the WebGL context: the driver restarted or the GPU was overloaded (the 3D volume and light rays are the heaviest parts). Reload the page.');
 });
 const field = new Field();
 field.setShape(P.shape);
-// granelli simulati sulla GPU se possibile (CPU libera), altrimenti sulla CPU
+// grains simulated on the GPU when possible (keeps the CPU free), otherwise on the CPU
 const sand = (!qs.has('cpu') && GpuSand.create(renderer.gl, MAXP)) || new Sand(MAXP);
 sand.setShape(P.shape);
 sand.setCount(P.count);
-// volume 3D: solo con la simulazione su GPU. Usa il doppio dei granelli (almeno 120k): li distribuisce nel cubo
+// 3D volume: GPU simulation only. Uses twice the grains (at least 120k), spread through the cube
 const vol = sand.gpu ? Volume.create(renderer.gl, MAXP) : null;
 const volCount = () => Math.min(MAXP, Math.max(120000, P.count * 2));
 if (vol) vol.setCount(volCount());
@@ -65,11 +65,11 @@ const audio = new AudioEngine();
 audio.monitorLevel = P.monitor;
 const analyzer = new Analyzer(audio);
 const rig = new LightRig();
-// per i test: debug.kick fissa l'impulso dei beat (gli effetti a tempo non si vedono in un fermo immagine)
+// for tests: debug.kick pins the beat pulse (beat-synced effects don't show in a still frame)
 const debug = { kick: null, steps: 1, beats: 0 };
 
-// aspetto in uso: di solito coincide con P; la regia automatica lo cambia solo in modalità live,
-// senza toccare le impostazioni salvate
+// current look: usually the same as P; autopilot changes it only in live mode,
+// without touching the saved settings
 const look = { medium: P.medium, shape: P.shape, theme: P.theme };
 const inVolume = () => look.medium === 'volume' && !!vol;
 const curField = () => (inVolume() ? vol : field);
@@ -89,17 +89,17 @@ let center = [0, 0], half = 100, dpr = 1;
 
 const GROUPS = buildGroups({ P, field, calibrate, volumeOK });
 
-// ---------------------------------------------------------------- aiuto
-// Una scheda accanto al pannello, all'altezza del comando sotto il mouse (o con il focus): spiega che cosa
-// cambia e che cosa succede ai due estremi. Non prende spazio nel pannello e non intercetta il mouse.
+// ---------------------------------------------------------------- help
+// A card beside the panel, level with the control under the mouse (or with focus): explains what it
+// changes and what happens at either end. Takes no room in the panel and doesn't catch the mouse.
 const helpEl = { box: $('#help'), t: $('#helpT'), v: $('#helpV'), w: $('#helpW'), m: $('#helpM'), d: $('#helpD'), e: $('#helpE') };
 const ARROW_L = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ARROW_R = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const dec = (v, d) => v.toFixed(d).replace('.', ',');
-let helpSrc = null;      // funzione che produce il contenuto attuale
-let helpAnchor = null;   // elemento accanto a cui sta la scheda
-let helpDrag = false;    // durante il trascinamento di uno slider l'aiuto resta
+const dec = (v, d) => v.toFixed(d);
+let helpSrc = null;      // function producing the current content
+let helpAnchor = null;   // element the card sits beside
+let helpDrag = false;    // the help stays while a slider is dragged
 let helpTimer = 0, helpShowT = 0;
 
 function renderHelp() {
@@ -117,18 +117,18 @@ function renderHelp() {
   } else {
     helpEl.e.innerHTML = h.note ? `<p class="help-note">${esc(h.note)}</p>` : '';
   }
-  // il contenuto può crescere mentre è visibile (riga «Cambiato» durante il trascinamento): resta nello schermo
+  // content can grow while visible (the "Changed" line while dragging): keep it on screen
   if (helpEl.box.classList.contains('on')) placeHelp();
 }
-// in verticale allineata al comando, dentro lo schermo
+// vertically aligned with the control, inside the screen
 function placeHelp() {
   if (!helpAnchor) return;
   const r = helpAnchor.getBoundingClientRect();
   const h = helpEl.box.offsetHeight;
   helpEl.box.style.top = Math.round(Math.max(12, Math.min(window.innerHeight - h - 12, r.top - 2))) + 'px';
 }
-// la scheda resta finché il comando è sotto il mouse, ha il focus da tastiera o si trascina il cursore.
-// Dopo un clic il focus resta sul comando, ma portando il mouse sulla sabbia la scheda deve sparire.
+// the card stays while the control is hovered, has keyboard focus or its slider is being dragged.
+// After a click focus stays on the control, but moving the mouse onto the sand must hide the card.
 const helpHeld = () => helpDrag || !!helpAnchor?.matches(':hover, :focus-visible') || !!helpAnchor?.querySelector(':focus-visible');
 function setHelp(fn, anchor) {
   clearTimeout(helpTimer);
@@ -136,12 +136,12 @@ function setHelp(fn, anchor) {
   helpSrc = fn;
   if (anchor) helpAnchor = anchor;
   if (helpEl.box.classList.contains('on')) { renderHelp(); placeHelp(); return; }
-  // breve attesa alla prima apparizione: attraversando il pannello col mouse non lampeggia
+  // short delay before it first appears: sweeping the mouse across the panel doesn't flicker
   helpShowT = setTimeout(() => {
     if (!helpHeld()) return;
     renderHelp();
     placeHelp();
-    void helpEl.box.offsetHeight; // posizione fissata prima della comparsa: niente scivolamento
+    void helpEl.box.offsetHeight; // position set before it appears: no sliding
     helpEl.box.classList.add('on');
   }, 140);
 }
@@ -167,9 +167,9 @@ function helpTabOf(g) {
   return () => {
     const n = modCount[g.id] || 0;
     return {
-      title: g.title, value: n ? `${n} ${n === 1 ? 'valore cambiato' : 'valori cambiati'}` : '',
-      what: `Questa scheda cambia <b>${STAGES[g.id]}</b>.`, desc: g.intro,
-      note: 'Passa il mouse su un comando per vedere che cosa cambia e che cosa succede ai due estremi. Un pallino accanto a un comando vuol dire che il valore è cambiato.',
+      title: g.title, value: n ? `${n} ${n === 1 ? 'value changed' : 'values changed'}` : '',
+      what: `This tab changes <b>${STAGES[g.id]}</b>.`, desc: g.intro,
+      note: 'Hover a control to see what it changes and what happens at either end. A dot next to a control means its value has been changed.',
     };
   };
 }
@@ -179,12 +179,12 @@ function helpCtl(it) {
     let value = '';
     if (it.type === 'range') value = it.fmt(P[it.key]);
     else if (it.type === 'seg') value = (it.options.find(([v]) => v === P[it.key]) || [0, ''])[1];
-    else if (it.type === 'toggle') value = P[it.key] ? 'acceso' : 'spento';
+    else if (it.type === 'toggle') value = P[it.key] ? 'on' : 'off';
     return {
       title: it.label, value,
-      what: it.affects ? `Cambia <b>${esc(it.affects)}</b>.` : '',
+      what: it.affects ? `Changes <b>${esc(it.affects)}</b>.` : '',
       changed: TRACKED.has(it.key) && isMod(it.key)
-        ? `Cambiato: ${refLabel(it.key)} è ${valText(it, refOf(it.key))}. ${it.type === 'range' ? 'Doppio clic sul cursore, o la freccia accanto al valore, per tornarci.' : 'La freccia accanto al nome lo riporta lì.'}`
+        ? `Changed: ${refLabel(it.key)} is ${valText(it, refOf(it.key))}. ${it.type === 'range' ? 'Double-click the slider, or click the arrow next to the value, to go back to it.' : 'The arrow next to the name brings it back.'}`
         : '',
       desc: off ? it.off : it.desc, warn: off,
       ends: it.type === 'range' && it.ends ? [[it.fmt(it.min), it.ends[0]], [it.fmt(it.max), it.ends[1]]] : null,
@@ -195,34 +195,34 @@ function helpProfile(id) {
   return () => {
     const pr = PROFILES[id];
     const v = id === 'custom' ? customValues() : profileValues(id);
-    const syncName = { 0: 'libero', 1: 'a ogni colpo', 2: 'ogni 2 colpi', 4: 'ogni 4 colpi' }[v.sync] || '';
+    const syncName = { 0: 'free', 1: 'on every hit', 2: 'every 2 hits', 4: 'every 4 hits' }[v.sync] || '';
     return {
-      title: pr.name, value: id === P.profile ? (P.tweaked && id !== 'custom' ? 'attivo, ritoccato' : 'attivo') : '',
-      what: 'Cambia <b>analisi, sabbia, scie e pulsazione</b>. Non tocca soglia, sensibilità, tema e forma.',
+      title: pr.name, value: id === P.profile ? (P.tweaked && id !== 'custom' ? 'active, tweaked' : 'active') : '',
+      what: 'Changes <b>analysis, matter, trails and pulse</b>. Leaves noise gate, sensitivity, theme and shape alone.',
       desc: pr.desc,
-      note: `Cambio di figura ${syncName} · reattività ${dec(v.adapt, 2)} · modi sovrapposti ${v.maxModes} · scossa ${dec(v.beat, 2)} · transizioni ${dec(v.morph, 2)} s`,
+      note: `Pattern change ${syncName} · reactivity ${dec(v.adapt, 2)} · overlapping modes ${v.maxModes} · beat shake ${dec(v.beat, 2)} · transitions ${dec(v.morph, 2)} s`,
     };
   };
 }
 const helpLive = () => ({
-  title: 'Modalità live', value: 'tasto L',
-  what: 'Mostra <b>solo la sabbia</b>, a schermo intero.',
-  desc: 'Per un DJ set o per ascoltare musica: nasconde pannello e informazioni, centra il piatto e lo ingrandisce, tiene acceso lo schermo. Muovendo il mouse compare una barra con livello, profili, temi e uscita.',
-  note: 'In modalità live: ← → profilo, 1–5 tema, C forma, M materia, A regia automatica, Esc esce.',
+  title: 'Live mode', value: 'L key',
+  what: 'Shows <b>only the sand</b>, full screen.',
+  desc: 'For a DJ set or just listening: hides the panel and readouts, centers and enlarges the plate, keeps the screen awake. Moving the mouse brings up a bar with level, profiles, themes and exit.',
+  note: 'In live mode: ← → profile, 1–5 theme, C shape, M matter, A autopilot, Esc exits.',
 });
 const helpMonitor = () => ({
-  title: 'Volume ascolto', value: Math.round(P.monitor * 100) + '%',
-  what: 'Cambia <b>solo quello che senti dalle casse</b>.',
-  desc: 'Vale per file e generatore di toni. L\'analisi riceve sempre il segnale pieno: il volume d\'ascolto non cambia la sabbia.',
+  title: 'Monitor volume', value: Math.round(P.monitor * 100) + '%',
+  what: 'Changes <b>only what you hear from the speakers</b>.',
+  desc: 'Applies to files and the tone generator. The analysis always gets the full signal: the monitor volume doesn\'t affect the sand.',
 });
 
-// ---------------------------------------------------------------- comandi
+// ---------------------------------------------------------------- controls
 const controlsEl = $('#controls');
 const ctlRefs = {};
 const extras = [];
 const tabsEl = $('#tabs');
 let curTab = 'source';
-try { curTab = localStorage.getItem(TAB_STORE) || 'source'; } catch (_) { /* ignora */ }
+try { curTab = localStorage.getItem(TAB_STORE) || 'source'; } catch (_) { /* ignore */ }
 
 function toSlider(it, v) {
   if (!it.log) return v;
@@ -232,7 +232,7 @@ function fromSlider(it, s) {
   if (!it.log) return Number(s);
   return it.min * Math.pow(it.max / it.min, Number(s) / 1000);
 }
-// riempimento colorato dello slider fino al cursore
+// colored slider fill up to the thumb
 function fillRange(input) {
   const a = Number(input.min), b = Number(input.max);
   input.style.setProperty('--p', (((Number(input.value) - a) / (b - a)) * 100).toFixed(2) + '%');
@@ -249,21 +249,21 @@ const TAB_ICONS = {
 };
 const CHEVRON = '<svg class="chev" viewBox="0 0 8 16" width="7" height="14" aria-hidden="true"><path d="M2 3l4 5-4 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-// la prima scheda (sorgente e profilo) è scritta in index.html; le altre vengono da schema.js
+// the first tab (source and profile) lives in index.html; the others come from schema.js
 const SOURCE_TAB = {
-  id: 'source', title: 'Sorgente',
-  intro: 'Da dove arriva il suono e che genere di musica è. Il profilo regola insieme analisi, materia, scie e pulsazione per quel genere; i comandi delle altre schede lo ritoccano.',
+  id: 'source', title: 'Source',
+  intro: 'Where the sound comes from and what kind of music it is. The profile sets analysis, matter, trails and pulse together for that genre; the controls in the other tabs fine-tune it.',
 };
 const TABS = [SOURCE_TAB, ...GROUPS];
-const ITEMS = {};            // chiave → comando
-const TRACKED = new Set();   // chiavi seguite tra i «valori cambiati» (non le scelte di scena come tema e forma)
+const ITEMS = {};            // key → control
+const TRACKED = new Set();   // keys tracked as changed values (not scene choices such as theme and shape)
 const track = [];            // { it, wrap, rst, tab }
 const tabBtns = {}, paneResets = {}, advParts = {};
 const modCount = {};
 const RESET_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 const ADV_STORE = 'sandviz.adv';
 let advOpen = {};
-try { advOpen = JSON.parse(localStorage.getItem(ADV_STORE) || '{}'); } catch (_) { /* ignora */ }
+try { advOpen = JSON.parse(localStorage.getItem(ADV_STORE) || '{}'); } catch (_) { /* ignore */ }
 
 function buildControls() {
   TABS.forEach((g, gi) => {
@@ -294,7 +294,7 @@ function buildControls() {
         const input = wrap.querySelector('input'), out = wrap.querySelector('output');
         input.addEventListener('input', () => setParam(it.key, fromSlider(it, input.value)));
         input.addEventListener('pointerdown', () => { helpDrag = true; setHelp(helpCtl(it), wrap); });
-        // doppio clic: torna al valore di riferimento (del profilo o iniziale)
+        // double-click: back to the reference value (profile or default)
         input.addEventListener('dblclick', () => resetKey(it.key));
         ctlRefs[it.key] = () => { input.value = toSlider(it, P[it.key]); out.textContent = it.fmt(P[it.key]); fillRange(input); };
       } else if (it.type === 'seg') {
@@ -341,15 +341,15 @@ function buildControls() {
         track.push({ it, wrap, rst: r, tab: g.id });
       }
       if (it.adv) {
-        // rifiniture: in fondo alla scheda, chiuse finché non servono
+        // fine-tuning: at the bottom of the tab, collapsed until needed
         if (!adv) {
           adv = document.createElement('details');
           adv.className = 'adv';
           adv.open = !!advOpen[g.id];
-          adv.innerHTML = '<summary><span>Avanzate</span><small></small><svg class="chev-d" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>';
+          adv.innerHTML = '<summary><span>Advanced</span><small></small><svg class="chev-d" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>';
           adv.addEventListener('toggle', () => {
             advOpen[g.id] = adv.open;
-            try { localStorage.setItem(ADV_STORE, JSON.stringify(advOpen)); } catch (_) { /* ignora */ }
+            try { localStorage.setItem(ADV_STORE, JSON.stringify(advOpen)); } catch (_) { /* ignore */ }
           });
           advParts[g.id] = { el: adv, sum: adv.querySelector('summary small'), keys: [] };
         }
@@ -375,12 +375,12 @@ function buildControls() {
   showTab(curTab);
 }
 
-// ---------------------------------------------------------------- valori cambiati
-// Il riferimento di un comando è il valore del profilo di genere attivo (per ciò che il profilo regola)
-// oppure il valore iniziale. Cambiato = diverso dal riferimento di più di mezzo passo dello slider.
+// ---------------------------------------------------------------- changed values
+// A control's reference is the active genre profile's value (for what the profile sets)
+// or the default. Changed = off the reference by more than half a slider step.
 const byProfile = (key) => P.profile !== 'custom' && !!PROFILES[P.profile]?.v && PROFILE_KEYS.includes(key);
 const refOf = (key) => (byProfile(key) ? profileValues(P.profile)[key] : DEFAULTS[key]);
-const refLabel = (key) => (byProfile(key) ? `il valore del profilo ${PROFILES[P.profile].name}` : 'il valore iniziale');
+const refLabel = (key) => (byProfile(key) ? `the ${PROFILES[P.profile].name} profile value` : 'the default');
 function near(it, a, b) {
   if (typeof a !== 'number' || typeof b !== 'number') return a === b;
   if (it && it.log) return Math.abs(Math.log(a / b)) < 0.005;
@@ -390,7 +390,7 @@ const isMod = (key) => !near(ITEMS[key], P[key], refOf(key));
 function valText(it, v) {
   if (it.type === 'range') return it.fmt(v);
   if (it.type === 'seg') return (it.options.find(([o]) => o === v) || [0, String(v)])[1];
-  if (it.type === 'toggle') return v ? 'acceso' : 'spento';
+  if (it.type === 'toggle') return v ? 'on' : 'off';
   return String(v);
 }
 function resetKey(key) {
@@ -401,7 +401,7 @@ function resetTab(g) {
   for (const it of g.items) if (TRACKED.has(it.key) && isMod(it.key)) { setParam(it.key, refOf(it.key), true); n++; }
   if (!n) return;
   save();
-  toast(`«${g.title}»: ${n === 1 ? 'un valore è tornato' : `${n} valori sono tornati`} come prima`);
+  toast(`${g.title}: ${n === 1 ? '1 value' : `${n} values`} reset`);
 }
 function refreshMods() {
   for (const g of TABS) modCount[g.id] = 0;
@@ -412,7 +412,7 @@ function refreshMods() {
     if (!m) continue;
     modCount[t.tab]++;
     if (t.it.adv) advMod[t.tab] = (advMod[t.tab] || 0) + 1;
-    const lab = `Torna a ${valText(t.it, refOf(t.it.key))} (${refLabel(t.it.key)})`;
+    const lab = `Back to ${valText(t.it, refOf(t.it.key))} (${refLabel(t.it.key)})`;
     if (t.rst.title !== lab) { t.rst.title = lab; t.rst.setAttribute('aria-label', lab); }
   }
   for (const g of TABS) {
@@ -420,20 +420,20 @@ function refreshMods() {
     if (!tb) continue;
     tb.querySelector('.badge').textContent = n ? String(n) : '';
     tb.classList.toggle('has-mod', n > 0);
-    tb.setAttribute('aria-label', n ? `${g.title}, ${n} ${n === 1 ? 'valore cambiato' : 'valori cambiati'}` : g.title);
+    tb.setAttribute('aria-label', n ? `${g.title}, ${n} ${n === 1 ? 'value changed' : 'values changed'}` : g.title);
     const rb = paneResets[g.id];
     if (rb) {
       rb.disabled = !n;
-      rb.textContent = !n ? 'Nessun valore cambiato' : n === 1 ? 'Ripristina il valore cambiato' : `Ripristina i ${n} valori cambiati`;
-      rb.title = byProfile('morph') ? `Tornano ai valori del profilo ${PROFILES[P.profile].name}, o a quelli iniziali per ciò che il profilo non regola` : 'Tornano ai valori iniziali';
+      rb.textContent = !n ? 'No changed values' : n === 1 ? 'Reset the changed value' : `Reset ${n} changed values`;
+      rb.title = byProfile('morph') ? `Back to the ${PROFILES[P.profile].name} profile values, or to the defaults for what the profile doesn't set` : 'Back to the defaults';
     }
   }
   for (const [id, a] of Object.entries(advParts)) {
     const k = advMod[id] || 0;
-    a.sum.textContent = `${a.keys.length} rifiniture` + (k ? ` · ${k} ${k === 1 ? 'cambiata' : 'cambiate'}` : '');
+    a.sum.textContent = `${a.keys.length} settings` + (k ? ` · ${k} changed` : '');
     a.el.classList.toggle('has-mod', k > 0);
   }
-  // un genere resta «ritoccato» solo finché qualcosa è diverso dai suoi valori
+  // a genre stays "tweaked" only while something differs from its values
   if (P.profile !== 'custom' && PROFILES[P.profile]?.v) {
     const pv = profileValues(P.profile);
     const tw = PROFILE_KEYS.some((k) => !near(ITEMS[k], P[k], pv[k]));
@@ -445,11 +445,11 @@ function showTab(id) {
   curTab = id;
   tabsEl.querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   controlsEl.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.dataset.tab === id));
-  try { localStorage.setItem(TAB_STORE, id); } catch (_) { /* ignora */ }
-  liveT = 1; // aggiorna subito la riga «Adesso»
+  try { localStorage.setItem(TAB_STORE, id); } catch (_) { /* ignore */ }
+  liveT = 1; // refresh the "Now" line right away
 }
 
-// comandi senza effetto con le impostazioni attuali e valori derivati
+// controls with no effect under the current settings, and derived values
 function refreshExtras() {
   for (const { it, wrap, infoEl } of extras) {
     if (it.enabled) wrap.classList.toggle('off', !it.enabled());
@@ -457,18 +457,18 @@ function refreshExtras() {
   }
 }
 
-// fromProfile: valori imposti da un profilo (non trasformano il profilo in «Personale»)
+// fromProfile: values set by a profile (they don't switch the profile to Personal)
 function setParam(key, val, silent, fromProfile) {
   P[key] = val;
   if (key === 'fLow' && P.fHigh < val * 2) { P.fHigh = Math.min(8000, val * 2); refresh('fHigh'); }
   if (key === 'fHigh' && P.fLow > val / 2) { P.fLow = Math.max(30, val / 2); refresh('fLow'); }
   if (key === 'shape' || key === 'medium' || key === 'theme') {
-    // una scelta a mano durante la regia automatica la spegne: si riparte da quello che si vede
+    // a manual choice during autopilot turns it off: carry on from what is on screen
     if (autoActive() && !silent) {
       for (const k of ['medium', 'shape', 'theme']) if (k !== key) P[k] = look[k];
       P.auto = false;
       refreshShowBar();
-      announceText('Regia automatica spenta', 'scelta a mano');
+      announceText('Autopilot off', 'manual choice');
     }
     setLook({ [key]: val });
   }
@@ -478,8 +478,8 @@ function setParam(key, val, silent, fromProfile) {
   if (key === 'monitor') audio.setMonitor(val);
   if (key === 'trails') renderer.clearNext = true;
   if (key === 'theme') refreshShowBar();
-  // regolazione a mano: con Personale attivo resta in Personale; con un genere attivo il genere resta
-  // selezionato e diventa «ritoccato» (lo decide refreshMods), senza toccare Personale
+  // manual change: with Personal active it stays in Personal; with a genre active the genre stays
+  // selected and becomes "tweaked" (refreshMods decides), leaving Personal untouched
   if (!fromProfile && PROFILE_KEYS.includes(key) && P.profile === 'custom') P.custom[key] = P[key];
   refresh(key);
   refreshExtras();
@@ -492,13 +492,13 @@ function refresh(key) {
   if (ctlRefs[key]) ctlRefs[key]();
 }
 
-// ---------------------------------------------------------------- profili
+// ---------------------------------------------------------------- profiles
 const profilesEl = $('#profiles');
 const profBtns = {};
 const thumbField = new Field();
 thumbField.setShape('square');
 
-// miniatura: la figura del profilo disegnata come sabbia sulle linee nodali
+// thumbnail: the profile's pattern drawn as sand on the nodal lines
 function drawThumb(c, mode) {
   const S = 80, G = thumbField.G;
   c.width = S; c.height = S;
@@ -550,7 +550,7 @@ function refreshProfiles() {
     b.classList.toggle('on', on);
     b.classList.toggle('tweaked', tw);
     b.setAttribute('aria-pressed', on);
-    b.querySelector('small').textContent = tw ? 'ritoccato' : PROFILES[id].tag;
+    b.querySelector('small').textContent = tw ? 'tweaked' : PROFILES[id].tag;
   }
   document.querySelectorAll('#sbProfiles button').forEach((b) => {
     const on = b.dataset.id === P.profile;
@@ -570,7 +570,7 @@ function applyProfile(id, quiet) {
   save();
   if (!quiet) {
     if (showOn) announce(id);
-    else toast(`Profilo ${PROFILES[id].name}`);
+    else toast(`Profile: ${PROFILES[id].name}`);
   }
 }
 
@@ -580,7 +580,7 @@ function stepProfile(d) {
   applyProfile(ids[(i + d + ids.length) % ids.length]);
 }
 
-// ---------------------------------------------------------------- sorgenti
+// ---------------------------------------------------------------- sources
 const micSelect = $('#micSelect');
 const showMic = $('#showMic');
 const player = $('#player');
@@ -605,12 +605,12 @@ async function refreshMics() {
       for (const m of mics) {
         const o = document.createElement('option');
         o.value = m.deviceId;
-        o.textContent = m.label || 'Microfono';
+        o.textContent = m.label || 'Microphone';
         sel.appendChild(o);
       }
       if (cur) sel.value = cur;
     }
-  } catch (_) { /* nessun elenco */ }
+  } catch (_) { /* no device list */ }
 }
 
 function hideIntro() {
@@ -620,9 +620,9 @@ function hideIntro() {
 function sourceChanged() {
   panel.dataset.src = audio.kind || '';
   document.querySelectorAll('.srcbtns button').forEach((b) => b.classList.toggle('on', b.dataset.src === audio.kind));
-  $('#srcLabel').textContent = audio.kind ? audio.label : 'demo (nessuna sorgente)';
-  $('#srcDot').classList.toggle('live', !!audio.kind);
-  $('#sbLabel').textContent = audio.kind ? audio.label : 'nessuna sorgente';
+  $('#srcLabel').textContent = audio.kind ? audio.label : 'demo (no source)';
+  $('#srcDot').classList.toggle('on', !!audio.kind);
+  $('#sbLabel').textContent = audio.kind ? audio.label : 'no source';
   $('#show').classList.toggle('nosrc', !audio.kind);
   sweepT = 0;
 }
@@ -632,13 +632,13 @@ async function startSource(kind) {
     if (kind === 'mic') {
       await audio.useMic(micSelect.value || undefined);
       await refreshMics();
-      toast(showOn ? 'Ingresso attivo.' : 'Microfono attivo: fai un suono, fischia, canta o metti della musica.');
+      toast(showOn ? 'Input on.' : 'Microphone on: make a sound, whistle, sing or play some music.');
     } else if (kind === 'file') {
       fileInput.click();
       return;
     } else if (kind === 'display') {
       await audio.useDisplay();
-      toast('Audio della scheda collegato.');
+      toast('Tab audio connected.');
     } else if (kind === 'tone') {
       await audio.useTone(P.toneFreq);
       audio.setMonitor(P.monitor);
@@ -649,7 +649,7 @@ async function startSource(kind) {
   } catch (e) {
     console.error(e);
     const msg = e && e.name === 'NotAllowedError'
-      ? 'Permesso negato. Consenti l\'accesso dalla barra degli indirizzi e riprova.'
+      ? 'Permission denied. Allow access from the address bar and try again.'
       : (e && e.message) || String(e);
     toast(msg, true);
     sourceChanged();
@@ -663,10 +663,10 @@ async function startFile(file) {
     audio.setMonitor(P.monitor);
     hideIntro();
     sourceChanged();
-    toast('In riproduzione: ' + file.name);
+    toast('Playing: ' + file.name);
   } catch (e) {
     console.error(e);
-    toast('Impossibile riprodurre il file: ' + (e.message || e), true);
+    toast('Can\'t play the file: ' + (e.message || e), true);
   }
 }
 
@@ -678,7 +678,7 @@ showMic.addEventListener('change', () => { micSelect.value = showMic.value; if (
 $('#stopSrc').addEventListener('click', () => { audio.stop(); sourceChanged(); });
 $('#introClose').addEventListener('click', hideIntro);
 
-// trascina e rilascia
+// drag and drop
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
 window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
@@ -691,7 +691,7 @@ window.addEventListener('drop', (e) => {
   if (f) startFile(f);
 });
 
-// generatore di toni
+// tone generator
 const toneIt = { min: 20, max: 5000, log: true };
 const toneInput = $('#toneFreq'), toneOut = $('#toneOut');
 function setTone(f) {
@@ -715,13 +715,13 @@ const monInput = $('#monitor'), monOut = $('#monOut');
 monInput.addEventListener('input', () => { setParam('monitor', Number(monInput.value)); monOut.textContent = Math.round(P.monitor * 100) + '%'; });
 bindHelp(monInput.closest('.ctl'), helpMonitor);
 
-// ---------------------------------------------------------------- calibrazione soglia
-// misura il livello per 2 s di (quasi) silenzio e mette la soglia 4 dB sopra il massimo
+// ---------------------------------------------------------------- gate calibration
+// measures the level over 2 s of (near) silence and puts the gate 4 dB above the peak
 let calib = null;
 function calibrate() {
-  if (!audio.active) { toast('Avvia prima una sorgente (di solito il microfono).', true); return; }
+  if (!audio.active) { toast('Start a source first (usually the microphone).', true); return; }
   calib = { t0: performance.now(), max: -200 };
-  toast('Calibrazione: resta in silenzio per 2 secondi…');
+  toast('Calibrating: stay quiet for 2 seconds…');
 }
 function calibStep(F) {
   if (!calib) return;
@@ -730,13 +730,13 @@ function calibStep(F) {
     const g = Math.max(-90, Math.min(-20, Math.round(calib.max + 4)));
     calib = null;
     setParam('gate', g);
-    toast(`Soglia di rumore impostata a ${g} dBFS`);
+    toast(`Noise gate set to ${g} dBFS`);
   }
 }
 
-// ---------------------------------------------------------------- modalità live
-// Solo la sabbia, piatto centrato e grande. Lo schermo intero è un di più: se il browser lo nega
-// la modalità funziona lo stesso nella finestra. Uscire dallo schermo intero (Esc) esce dalla modalità.
+// ---------------------------------------------------------------- live mode
+// Only the sand, with the plate centered and large. Fullscreen is a bonus: if the browser refuses it
+// the mode still works in the window. Leaving fullscreen (Esc) leaves the mode.
 const showEl = $('#show');
 const showBar = $('#showBar');
 let wakeLock = null, idleTimer = 0, fsByShow = false;
@@ -767,14 +767,14 @@ function enterShow() {
   showEl.setAttribute('aria-hidden', 'false');
   layout();
   fsByShow = !!document.fullscreenElement;
-  // lo schermo intero richiede un gesto (clic o tasto): da ?live=1 si resta nella finestra
+  // fullscreen needs a user gesture (click or key): with ?live=1 it stays in the window
   const gesture = !navigator.userActivation || navigator.userActivation.isActive;
   if (gesture && !document.fullscreenElement && document.documentElement.requestFullscreen) {
     document.documentElement.requestFullscreen().then(() => { fsByShow = true; }).catch(() => {});
   }
   requestWake();
   sourceChanged();
-  // regia già accesa da una sessione precedente: niente Inchiostro al buio
+  // autopilot already on from a previous session: no Ink theme in the dark
   if (P.auto && look.theme === 'ink') setLook({ theme: 'neon' });
   autoS.beats = 0; autoS.t = 0;
   refreshShowBar();
@@ -790,7 +790,7 @@ function exitShow() {
   showEl.setAttribute('aria-hidden', 'true');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   releaseWake();
-  setLook(P); // la regia automatica cambia l'aspetto solo in modalità live
+  setLook(P); // autopilot changes the look only in live mode
   layout();
 }
 
@@ -854,7 +854,7 @@ function buildShowBar() {
 function refreshShowBar() {
   document.querySelectorAll('#sbMedium button').forEach((b) => b.classList.toggle('on', b.dataset.id === look.medium));
   const sh = $('#sbShape');
-  if (sh) sh.title = `Forma: ${SHAPE_NAMES[look.shape]} (C)`;
+  if (sh) sh.title = `Shape: ${SHAPE_NAMES[look.shape]} (C)`;
   document.querySelectorAll('#sbThemes button').forEach((b) => b.classList.toggle('on', b.dataset.id === look.theme));
   const ab = $('#sbAuto');
   if (ab) { ab.classList.toggle('on', !!P.auto); ab.setAttribute('aria-pressed', !!P.auto); }
@@ -868,21 +868,21 @@ function updateShowBar(F) {
   sbDot.className = F.live ? (F.gated ? 'ok' : 'low') : '';
 }
 
-// ---------------------------------------------------------------- forma e materia
+// ---------------------------------------------------------------- shape and matter
 const SHAPES = ['square', 'circle', 'triangle'];
-const SHAPE_NAMES = { square: 'quadrato', circle: 'cerchio', triangle: 'triangolo' };
+const SHAPE_NAMES = { square: 'square', circle: 'circle', triangle: 'triangle' };
 const MEDIA = ['grains', 'liquid', 'volume'];
-const MEDIA_NAMES = [['grains', 'Granelli'], ['liquid', 'Liquido'], ['volume', '3D']];
+const MEDIA_NAMES = [['grains', 'Grains'], ['liquid', 'Liquid'], ['volume', '3D']];
 function cycle(key, list) {
   const i = list.indexOf(look[key]);
   setParam(key, list[(i + 1) % list.length]);
-  if (!showOn) toast(key === 'shape' ? `Forma: ${SHAPE_NAMES[P[key]]}` : `Materia: ${MEDIA_NAMES.find(([v]) => v === P[key])[1]}`);
+  if (!showOn) toast(key === 'shape' ? `Shape: ${SHAPE_NAMES[P[key]]}` : `Matter: ${MEDIA_NAMES.find(([v]) => v === P[key])[1]}`);
 }
 
-// ---------------------------------------------------------------- regia automatica
-// Solo in modalità live e solo se accesa (tasto A o pulsante nella barra): ogni N battute, su un colpo
-// di cassa, cambia materia, forma o tema. Non salva niente: uscendo dalla modalità live torna l'aspetto scelto.
-const AUTO_THEMES = ['sand', 'neon', 'gold', 'spectrum']; // niente Inchiostro: sfondo chiaro, abbaglia al buio
+// ---------------------------------------------------------------- autopilot
+// Live mode only, and only when switched on (A key or the bar button): every N bars, on a kick hit,
+// it changes matter, shape or theme. Saves nothing: leaving live mode brings back the chosen look.
+const AUTO_THEMES = ['sand', 'neon', 'gold', 'spectrum']; // no Ink: its light background is blinding in the dark
 const autoS = { beats: 0, t: 0 };
 const autoActive = () => showOn && P.auto;
 function autoMedia() {
@@ -892,7 +892,7 @@ function autoStep(dt, F) {
   autoS.t += dt;
   if (F.beat) autoS.beats++;
   const need = P.autoBars * 4;
-  // con la cassa: sul colpo che chiude il blocco di battute; senza: a tempo (mezzo secondo per beat)
+  // with a kick: on the hit that closes the block of bars; without: by the clock (half a second per beat)
   const due = (F.beat && autoS.beats >= need) || (time - rig.lastBeat > 3 && autoS.t >= need * 0.5);
   if (due) autoChange();
 }
@@ -905,25 +905,25 @@ function autoChange() {
   if (r < 0.34 && media.length > 1) next.medium = pick(media, look.medium);
   else if (r < 0.67 && look.medium !== 'volume') next.shape = pick(SHAPES, look.shape);
   else next.theme = pick(AUTO_THEMES, look.theme);
-  // ogni tanto cambiano due cose insieme
+  // now and then two things change together
   if (Math.random() < 0.25) next.theme = pick(AUTO_THEMES, next.theme);
   setLook(next);
 }
 function toggleAuto() {
   if (!P.auto) {
-    // si parte dall'aspetto attuale; se è Inchiostro si passa a un tema scuro
+    // start from the current look; if it's Ink, switch to a dark theme
     autoS.beats = 0; autoS.t = 0;
     setParam('auto', true);
     if (look.theme === 'ink') setLook({ theme: 'neon' });
-    announceText('Regia automatica', `cambia ogni ${P.autoBars} battute`);
+    announceText('Autopilot', `changes every ${P.autoBars} bars`);
   } else {
     setParam('auto', false);
-    announceText('Regia automatica spenta', 'torna l\'aspetto scelto');
+    announceText('Autopilot off', 'back to the chosen look');
   }
   refreshShowBar();
 }
 
-// ---------------------------------------------------------------- azioni
+// ---------------------------------------------------------------- actions
 function togglePanel(force) {
   panelOpen = force ?? !panelOpen;
   document.body.classList.toggle('panel-open', panelOpen);
@@ -933,7 +933,7 @@ function togglePanel(force) {
 function toggleFreeze() {
   frozen = !frozen;
   $('#btnFreeze').classList.toggle('on', frozen);
-  toast(frozen ? 'Sabbia bloccata' : 'Sabbia libera');
+  toast(frozen ? 'Sand frozen' : 'Sand released');
 }
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -953,9 +953,9 @@ $('#btnReset').addEventListener('click', () => {
   P.tweaked = false;
   P.custom = snapshot();
   refreshProfiles();
-  refreshMods(); // il riferimento è cambiato (da un genere ai valori iniziali)
+  refreshMods(); // the reference changed (from a genre to the defaults)
   save();
-  toast('Impostazioni ripristinate');
+  toast('Settings reset');
 });
 
 const themeKeys = Object.keys(THEMES);
@@ -983,13 +983,13 @@ window.addEventListener('keydown', (e) => {
 const spec = $('#spec');
 const sctx = spec.getContext('2d');
 
-const PANEL_W = 360; // come --panel-w in style.css
+const PANEL_W = 360; // same as --panel-w in style.css
 function layout() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = window.innerWidth, H = window.innerHeight;
   renderer.resize(Math.floor(W * dpr), Math.floor(H * dpr));
   if (showOn) {
-    // modalità live: piatto centrato, quasi a tutta altezza
+    // live mode: plate centered, almost full height
     half = Math.min(W * 0.49, H * 0.47) * dpr;
     center = [(W / 2) * dpr, (H / 2) * dpr];
     return;
@@ -1000,10 +1000,10 @@ function layout() {
   const availH = H - specH;
   const halfCss = Math.min(availW * 0.46, availH * 0.44);
   half = halfCss * dpr;
-  // se c'è spazio, sposta il piatto a destra quanto basta a non coprire l'HUD in alto a sinistra
+  // if there's room, shift the plate right just enough to clear the HUD in the top-left corner
   const hudW = P.hud ? 270 : 0;
   const cx = Math.max(availW / 2, Math.min(hudW + halfCss, availW - halfCss - 24));
-  // coordinate GL: origine in basso a sinistra
+  // GL coordinates: origin at the bottom-left
   center = [cx * dpr, (H - availH / 2) * dpr];
   spec.style.width = availW + 'px';
   spec.width = Math.floor(availW * dpr);
@@ -1011,7 +1011,7 @@ function layout() {
 }
 window.addEventListener('resize', layout);
 
-// ---------------------------------------------------------------- spettro
+// ---------------------------------------------------------------- spectrum
 function drawSpectrum(F, K) {
   const w = spec.width, h = spec.height;
   sctx.clearRect(0, 0, w, h);
@@ -1023,12 +1023,12 @@ function drawSpectrum(F, K) {
   const ink = light ? '30,26,20' : '255,255,255';
   const accent = light ? '176,110,30' : '232,180,106';
 
-  // banda dei modi
+  // mode band
   const x0 = xOf(P.fLow), x1 = xOf(P.fHigh);
   sctx.fillStyle = `rgba(${ink},0.04)`;
   sctx.fillRect(x0, top, x1 - x0, base - top);
 
-  // spettro
+  // spectrum
   if (F.live && analyzer.db) {
     const db = analyzer.db, binHz = audio.ctx.sampleRate / audio.analyser.fftSize;
     sctx.beginPath();
@@ -1051,7 +1051,7 @@ function drawSpectrum(F, K) {
     sctx.fill();
   }
 
-  // modi: tacche di tutte le bande, evidenziate quelle attive
+  // modes: a tick for every band, active ones highlighted
   const W = analyzer.w;
   for (let k = 0; k < K; k++) {
     const x = xOf(analyzer.bandFreq(k, P, K));
@@ -1064,7 +1064,7 @@ function drawSpectrum(F, K) {
     }
   }
 
-  // etichette
+  // labels
   sctx.font = `${10 * dpr}px system-ui, sans-serif`;
   sctx.fillStyle = `rgba(${ink},0.4)`;
   sctx.textBaseline = 'bottom';
@@ -1089,13 +1089,13 @@ const hudEls = {
 };
 let hudT = 0, fpsFrames = 0, fpsT = 0, fps = 0;
 function updateHud(F, dt, realDt) {
-  // fps sul tempo reale (dt è limitato a 0,05 s e nasconderebbe gli scatti)
+  // fps on real time (dt is capped at 0.05 s and would hide stutters)
   fpsFrames++; fpsT += realDt;
   if (fpsT > 0.5) {
     fps = fpsFrames / fpsT; fpsFrames = 0; fpsT = 0;
-    // fps · millisecondi di calcolo per frame · pausa massima tra frame (ultimi 2 s)
+    // fps · compute ms per frame · longest gap between frames (last 2 s)
     hudEls.fps.textContent = `${Math.round(fps)} fps · ${jsMs.toFixed(1)} ms · max ${Math.round(maxGap)} ms`;
-    hudEls.fps.title = 'fotogrammi al secondo · tempo di calcolo JavaScript per fotogramma · pausa più lunga tra due fotogrammi negli ultimi 2 s';
+    hudEls.fps.title = 'frames per second · JavaScript time per frame · longest gap between two frames in the last 2 s';
   }
   const lvl = F.live ? Math.min(1, Math.max(0, (F.levelDb + 90) / 90)) : 0;
   hudEls.fill.style.width = (lvl * 100).toFixed(1) + '%';
@@ -1114,14 +1114,14 @@ function updateHud(F, dt, realDt) {
   }
   if (F.note) {
     const c = F.note.cents;
-    hudEls.note.textContent = `${F.note.it} (${F.note.en}) ${c >= 0 ? '+' : ''}${c}¢`;
+    hudEls.note.textContent = `${F.note.en} ${c >= 0 ? '+' : ''}${c}¢`;
   }
   hudEls.mode.textContent = F.dom >= 0 ? curField().modeLabel(F.dom) : '—';
-  // energia che scuote la sabbia (0% = ferma): distingue "soglia/volume" da "figura che non cambia"
+  // energy shaking the sand (0% = still): tells "gate/volume" apart from "pattern not changing"
   hudEls.drive.textContent = F.live ? Math.round(Math.pow(F.energy, 1.2) * 100) + '%' : 'demo';
 }
 
-// riga «Adesso» della scheda aperta: mostra dal vivo la grandezza su cui agiscono i comandi
+// "Now" line of the open tab: shows live the quantity its controls act on
 let liveT = 0;
 function updateLive(F, dt) {
   liveT += dt;
@@ -1134,29 +1134,29 @@ function updateLive(F, dt) {
   let html;
   if (!F.live) {
     html = curTab === 'source'
-      ? 'Nessuna sorgente attiva: è in corso la demo. Scegli qui sotto da dove arriva il suono.'
-      : 'Nessuna sorgente attiva: è in corso la demo, le figure cambiano da sole.';
+      ? 'No active source: the demo is running. Pick where the sound comes from below.'
+      : 'No active source: the demo is running and the patterns change on their own.';
   } else if (curTab === 'source') {
-    html = `Livello <b>${Math.round(F.levelDb)} dB</b> · `
-      + (F.gated ? 'il suono arriva' : '<span class="warn">sotto soglia: alza la sensibilità nella scheda Audio</span>');
+    html = `Level <b>${Math.round(F.levelDb)} dB</b> · `
+      + (F.gated ? 'sound is coming in' : '<span class="warn">below the gate: raise the sensitivity in the Audio tab</span>');
   } else if (curTab === 'audio') {
-    html = `Livello <b>${Math.round(F.levelDb)} dB</b> · soglia ${P.gate} dB · energia <b>${energy}</b>`
-      + (F.gated ? '' : '<br><span class="warn">Sotto soglia: la sabbia resta ferma.</span>');
+    html = `Level <b>${Math.round(F.levelDb)} dB</b> · gate ${P.gate} dB · energy <b>${energy}</b>`
+      + (F.gated ? '' : '<br><span class="warn">Below the gate: the sand stays still.</span>');
   } else if (curTab === 'analysis') {
-    const f = F.freq > 0 ? `${hz(F.freq)}${F.note ? ' (' + F.note.it + ')' : ''}` : '—';
-    html = `Modo <b>${F.dom >= 0 ? curField().modeLabel(F.dom) : '—'}</b> · ${P.mapping === 'pitch' ? 'nota' : 'picco'} <b>${f}</b>`
-      + (F.gated ? '' : '<br><span class="warn">Sotto soglia: la figura non cambia.</span>');
+    const f = F.freq > 0 ? `${hz(F.freq)}${F.note ? ' (' + F.note.en + ')' : ''}` : '—';
+    html = `Mode <b>${F.dom >= 0 ? curField().modeLabel(F.dom) : '—'}</b> · ${P.mapping === 'pitch' ? 'note' : 'peak'} <b>${f}</b>`
+      + (F.gated ? '' : '<br><span class="warn">Below the gate: the pattern doesn\'t change.</span>');
   } else if (curTab === 'lights') {
     html = rig.iv.length >= 3 && time - rig.lastBeat < 2
-      ? `Tempo stimato <b>${rig.bpm} BPM</b> · le luci fanno un passo a ogni beat`
-      : 'Nessun beat da 2 s: le luci si muovono da sole, lente.';
+      ? `Estimated tempo <b>${rig.bpm} BPM</b> · the lights step on every beat`
+      : 'No beat for 2 s: the lights drift slowly on their own.';
   } else {
-    html = `Energia <b>${energy}</b>` + (F.energy < 0.02 ? ' · la sabbia è ferma' : '');
+    html = `Energy <b>${energy}</b>` + (F.energy < 0.02 ? ' · the sand is still' : '');
   }
   el.parentElement.classList.toggle('idle', !F.live || !F.gated);
   if (html !== el.dataset.h) { el.dataset.h = html; el.innerHTML = html; }
 }
-// il pallino della riga «Adesso» lampeggia sui beat
+// the dot on the "Now" line flashes on beats
 function beatDot(F) {
   if (!F.beat || !panelOpen || showOn) return;
   const d = document.querySelector(`#live-${curTab} .pulse`);
@@ -1166,7 +1166,7 @@ function beatDot(F) {
   d.classList.add('hit');
 }
 
-// ---------------------------------------------------------------- ciclo principale
+// ---------------------------------------------------------------- main loop
 const active = [];
 const fx = {};
 const liquid = { slope: 0, visc: 0, spin: 0 };
@@ -1182,14 +1182,14 @@ function frameBody(now) {
   const gap = now - last;
   const dt = Math.min(0.05, Math.max(0.001, gap / 1000));
   last = now;
-  // pausa più lunga tra due frame negli ultimi 2 s (per diagnosticare gli scatti)
+  // longest gap between two frames in the last 2 s (to diagnose stutters)
   gapT += dt;
   if (gapT > 2) { gapT = 0; maxGap = gap; } else if (gap > maxGap) maxGap = gap;
   time += dt;
 
   if (audio.kind === 'tone' && $('#toneSweep').checked) {
     sweepT += dt;
-    const ph = (sweepT / 40) % 2; // 40 s a salire, 40 a scendere
+    const ph = (sweepT / 40) % 2; // 40 s up, 40 s down
     const t = ph < 1 ? ph : 2 - ph;
     setTone(P.fLow * Math.pow(P.fHigh / P.fLow, t));
   }
@@ -1199,11 +1199,11 @@ function frameBody(now) {
   let tA = performance.now();
   const F = analyzer.update(dt, P, K);
   perf.analysis += (performance.now() - tA - perf.analysis) * 0.05;
-  if (debug.beats > 0 && !F.beat) { F.beat = true; debug.beats--; } // colpi finti per i test
+  if (debug.beats > 0 && !F.beat) { F.beat = true; debug.beats--; } // fake beats for tests
   lastF = F;
   calibStep(F);
 
-  // al massimo 5 modi nel campo (durante le transizioni i pesi in uscita sono tanti e piccoli)
+  // at most 5 modes in the field (during transitions the outgoing weights are many and small)
   active.length = 0;
   for (let k = 0; k < K; k++) if (F.weights[k] > 0.03) active.push({ k, w: F.weights[k] });
   if (active.length > 5) { active.sort((a, b) => b.w - a.w); active.length = 5; }
@@ -1220,18 +1220,18 @@ function frameBody(now) {
   perf.sim += (performance.now() - tA - perf.sim) * 0.05;
   tA = performance.now();
 
-  // pulsazione: il piatto si ingrandisce per un attimo sui colpi
+  // pulse: the plate briefly grows on hits
   const kick = debug.kick ?? F.kick;
   const zoom = 1 + (P.pulse || 0) * kick * 0.045;
   if (showOn && P.auto) autoStep(dt, F);
   rig.update(dt, F, time, look.theme, F.hue);
   fx.rays = P.rays; fx.lights = P.lights; fx.flash = P.flash; fx.rim = P.rim; fx.plate = P.plate;
-  // fasi e tempo passati agli shader restano piccoli: in float32, dopo ore, sin/cos e fract perderebbero
-  // precisione. I periodi sono scelti in modo che il giro sia invisibile (bordo: 16 passi; tempo: 3600 s).
+  // phases and time passed to shaders stay small: in float32, after hours, sin/cos and fract would lose
+  // precision. The periods are chosen so the wrap is invisible (rim: 16 steps; time: 3600 s).
   fx.kick = kick; fx.rimPhase = rig.rimPhase % 16; fx.lpos = rig.pos; fx.lcol = rig.col;
   if (look.medium === 'liquid') {
-    // pendenza massima 0,35…1,8 normalizzata sul modo attuale: gli anelli si vedono anche con figure semplici.
-    // L'onda «respira» a tempo (massima sui colpi) senza mai appiattirsi del tutto: niente sfarfallio.
+    // max slope 0.35…1.8, normalized to the current mode: the rings show even with simple patterns.
+    // The wave "breathes" in time (peaking on hits) without ever going fully flat: no flicker.
     const osc = 0.45 + 0.55 * Math.abs(Math.cos(Math.PI * rig.wave));
     const amp = Math.min(1.8, 0.35 + 0.7 * drive * P.agitation + 0.5 * kick * P.beat);
     liquid.slope = (frozen ? 0.6 : amp * osc) / Math.max(0.5, field.gmax);
@@ -1263,7 +1263,7 @@ function frameBody(now) {
     barT += dt;
     if (barT > 0.06 && !document.body.classList.contains('idle')) { barT = 0; updateShowBar(F); }
   } else if (P.hud) {
-    // lo spettro basta a ~30 fps
+    // ~30 fps is enough for the spectrum
     specSkip = !specSkip;
     if (specSkip || fps < 40) drawSpectrum(F, K);
     updateHud(F, dt, Math.min(gap, 5000) / 1000);
@@ -1273,8 +1273,8 @@ function frameBody(now) {
   perf.hud += (performance.now() - tA - perf.hud) * 0.05;
   jsMs += (performance.now() - t0 - jsMs) * 0.05;
 }
-// un errore in un fotogramma non deve congelare la proiezione: si scrive in console e si va avanti.
-// Se si ripete per 120 fotogrammi di fila (2 s a 60 fps), lo si mostra sullo schermo.
+// an error in one frame must not freeze the show: log it to the console and carry on.
+// If it repeats for 120 frames in a row (2 s at 60 fps), show it on screen.
 let frameErrRun = 0;
 function frame(now) {
   try {
@@ -1282,12 +1282,12 @@ function frame(now) {
     frameErrRun = 0;
   } catch (e) {
     if (frameErrRun === 0) console.error(e);
-    if (++frameErrRun === 120) window.sandvizFatal?.('Sandviz si è bloccato', `${e.message}\n${e.stack || ''}`);
+    if (++frameErrRun === 120) window.sandvizFatal?.('Sandviz stopped', `${e.message}\n${e.stack || ''}`);
   }
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------- avvio
+// ---------------------------------------------------------------- startup
 buildControls();
 buildProfiles();
 buildShowBar();
@@ -1312,8 +1312,8 @@ refreshMics();
 navigator.mediaDevices?.addEventListener?.('devicechange', refreshMics);
 requestAnimationFrame(frame);
 
-// parametri URL utili per i test: ?profile=techno&theme=neon&shape=circle&source=tone&freq=440&live=1
-// il profilo per primo, così i singoli parametri lo possono ritoccare
+// URL parameters, handy for tests: ?profile=techno&theme=neon&shape=circle&source=tone&freq=440&live=1
+// the profile goes first, so single parameters can fine-tune it
 if (qs.has('profile')) applyProfile(qs.get('profile'), true);
 for (const k of Object.keys(DEFAULTS)) {
   if (!qs.has(k) || k === 'profile' || k === 'tweaked') continue;
@@ -1325,13 +1325,13 @@ if (qs.has('freq')) setTone(Number(qs.get('freq')));
 if (qs.has('source')) startSource(qs.get('source'));
 if (qs.has('live')) enterShow();
 
-// accesso da console / test automatici
+// access from the console / automated tests
 window.sandviz = {
   P, audio, analyzer, field, sand, renderer, rig, debug,
   start: startSource, set: setParam, tab: showTab, tone: setTone, scatter, calibrate, vol, look,
   auto: () => toggleAuto(), autoNext: () => autoChange(),
   profile: applyProfile, live: enterShow, exitLive: exitShow,
-  // simula una serata già lunga: porta avanti orologio, fasi delle luci e camera del volume
+  // simulate a long night: move the clock, light phases and volume camera forward
   skip(s) {
     time += s; rig.lastBeat += s;
     const beats = s / rig.period;

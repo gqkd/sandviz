@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Avvia Sandviz su http://localhost:PORT (il microfono richiede localhost o https).
+# Starts Sandviz on http://localhost:PORT (the microphone requires localhost or https).
 cd "$(dirname "$0")"
 PORT="${1:-8765}"
-echo "Sandviz: apri http://localhost:${PORT} nel browser (Ctrl+C per fermare)"
-# server statico senza cache (vedi serve.py): ricaricando la pagina arrivano sempre i file aggiornati
+echo "Sandviz: open http://localhost:${PORT} in your browser (Ctrl+C to stop)"
+# static server without caching (see serve.py): reloading the page always fetches the updated files
 exec python3 serve.py "$PORT"

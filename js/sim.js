@@ -1,15 +1,15 @@
-// Simulazione dei granelli di sabbia (CPU, typed arrays).
+// Sand grain simulation (CPU, typed arrays).
 //
-// Regola: ogni granello riceve colpi casuali proporzionali all'ampiezza di
-// vibrazione locale |u| (sulle zone che vibrano "salta"), più una lieve deriva
-// lungo -∇|u|. Dove |u| ≈ 0 (linee nodali) i colpi spariscono e la sabbia si
-// ferma. In silenzio nessun colpo: la figura resta, come su un piatto vero.
+// Rule: each grain receives random hits proportional to the local vibration
+// amplitude |u| (it "hops" where the plate vibrates), plus a slight drift
+// along -∇|u|. Where |u| ≈ 0 (nodal lines) the hits vanish and the sand
+// stops. In silence there are no hits: the pattern stays, as on a real plate.
 
 import { insideTri, TRI_H } from './modes.js';
 
 export const SHAPE_ID = { square: 0, circle: 1, triangle: 2 };
 
-// punto a caso nel triangolo (coordinate baricentriche), un po' ristretto verso il baricentro
+// random point in the triangle (barycentric coordinates), slightly shrunk toward the centroid
 export function triPoint(a, b) {
   if (a + b > 1) { a = 1 - a; b = 1 - b; }
   const x = -1 + 2 * a + b, y = -TRI_H + 2 * TRI_H * b, cy = -TRI_H / 3;
@@ -18,11 +18,11 @@ export function triPoint(a, b) {
 
 const TN1X = Math.sqrt(3) / 2, TN1Y = 0.5, TM = 0.008;
 
-// parametri del mezzo, condivisi da simulazione CPU e GPU.
-// nu: viscosità (0 aria … 1 miele); w: peso (1 sabbia pesante … −1 polvere leggera).
-// Brown: colpi casuali uniformi, che non dipendono da dove vibra il piatto.
-// Swirl: vortici dello streaming acustico, più forti a viscosità media (acqua) e con la polvere fine
-// (Faraday, 1831: in aria la polvere leggera va sui ventri trascinata dalle correnti).
+// medium parameters, shared by the CPU and GPU simulations.
+// nu: viscosity (0 air … 1 honey); w: weight (1 heavy sand … −1 light dust).
+// Brown: uniform random hits, independent of where the plate vibrates.
+// Swirl: acoustic streaming vortices, strongest at medium viscosity (water) and with fine dust
+// (Faraday, 1831: in air, light dust is carried to the antinodes by the currents).
 export function medium(P, drive, f) {
   const nu = Math.min(1, Math.max(0, P.viscosity ?? 0));
   const w = Math.min(1, Math.max(-1, P.weight ?? 1));
@@ -38,7 +38,7 @@ export class Sand {
   constructor(max) {
     this.max = max;
     this.count = 0;
-    this.buf = new Float32Array(max * 3); // x, y, velocità (per il colore)
+    this.buf = new Float32Array(max * 3); // x, y, speed (for the color)
     this.vel = new Float32Array(max * 2);
     this.rng = 0x2545f491;
     this.shape = 'square';
@@ -78,7 +78,7 @@ export class Sand {
     if (shape === this.shape) return;
     this.shape = shape;
     if (shape === 'circle') {
-      // riporta dentro il cerchio i granelli fuori
+      // bring the grains outside the circle back inside
       for (let i = 0; i < this.count; i++) {
         const x = this.buf[i * 3], y = this.buf[i * 3 + 1];
         const r = Math.hypot(x, y);
@@ -88,7 +88,7 @@ export class Sand {
         }
       }
     } else if (shape === 'triangle') {
-      // i granelli fuori dal triangolo ricadono in un punto a caso dentro
+      // grains outside the triangle drop back to a random point inside
       for (let i = 0; i < this.count; i++) {
         if (!insideTri(this.buf[i * 3] / 0.985, (this.buf[i * 3 + 1] + TRI_H / 3) / 0.985 - TRI_H / 3)) {
           const [x, y] = triPoint(this.rand(), this.rand());
@@ -102,7 +102,7 @@ export class Sand {
     this.scatterRange(0, this.count);
   }
 
-  // drive: energia sonora 0..1, kick: impulso dei beat 0..1
+  // drive: sound energy 0..1, kick: beat impulse 0..1
   step(dt, field, drive, kick, P) {
     const f = Math.min(dt * 60, 2.5);
     const J = (drive * P.agitation * 0.02) * f;
@@ -130,8 +130,8 @@ export class Sand {
       const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy;
       const c00 = (iy * G + ix) * 3, c10 = c00 + 3, c01 = c00 + G3, c11 = c01 + 3;
       const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-      // u con segno interpolato, poi A = |u| e ∇|u| ≈ sign(u)·∇u
-      // (il segno è ammorbidito vicino al nodo: niente oscillazioni a cavallo della linea)
+      // interpolated signed u, then A = |u| and ∇|u| ≈ sign(u)·∇u
+      // (the sign is softened near the node: no oscillation back and forth across the line)
       const u = D[c00] * w00 + D[c10] * w10 + D[c01] * w01 + D[c11] * w11;
       const A = u < 0 ? -u : u;
       const sg = u / (A + 0.015);
@@ -151,7 +151,7 @@ export class Sand {
       x += vx; y += vy;
 
       if (tri) {
-        // tre lati: riflessioni ripetute, poi proiezione se ancora fuori
+        // three sides: repeated reflections, then projection if still outside
         for (let it = 0; it < 3; it++) {
           const s0 = -y - (H - TM);
           if (s0 > 0) { y += 2 * s0; vy = -vy; }
@@ -187,7 +187,7 @@ export class Sand {
     this.rng = s;
   }
 
-  // media di |u| sulle posizioni dei granelli (debug: scende quando la figura si forma)
+  // mean |u| over the grain positions (debug: drops as the pattern forms)
   meanA(field, samples = 4000) {
     const n = this.count;
     if (!n) return 0;

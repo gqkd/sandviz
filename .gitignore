@@ -1,7 +1,7 @@
-# file generati
+# generated files
 __pycache__/
 *.pyc
 
-# sistema
+# system
 .DS_Store
 Thumbs.db

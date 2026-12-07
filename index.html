@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,18 +11,18 @@
   <canvas id="spec"></canvas>
 
   <div id="hud">
-    <div class="brand">Sandviz <span>piatto di Chladni</span></div>
+    <div class="brand">Sandviz <span>Chladni plate</span></div>
     <div class="readout"><span id="freq">—</span><small>Hz</small></div>
-    <div class="sub"><span id="note">—</span><span class="dot">·</span>modo <span id="mode">—</span></div>
-    <div class="meter" title="Livello d'ingresso (la lineetta è la soglia di rumore)">
+    <div class="sub"><span id="note">—</span><span class="dot">·</span>mode <span id="mode">—</span></div>
+    <div class="meter" title="Input level (the tick is the noise gate)">
       <div id="meterFill"></div><div id="meterGate"></div>
     </div>
-    <div class="drive">energia <span id="drive">—</span></div>
-    <div class="belowtag">sotto soglia: la sabbia resta ferma</div>
+    <div class="drive">energy <span id="drive">—</span></div>
+    <div class="belowtag">below the gate: the sand stays still</div>
     <div class="src"><span id="srcDot"></span><span id="srcLabel">demo</span><span id="fps"></span></div>
   </div>
 
-  <button id="panelToggle" title="Mostra/nascondi i controlli (H)" aria-label="Controlli">
+  <button id="panelToggle" title="Show/hide the controls (H)" aria-label="Controls">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
   </button>
 
@@ -30,72 +30,72 @@
     <div class="pscroll" id="pscroll">
       <button id="btnLive" class="cta" data-help="live">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>
-        <span><b>Modalità live</b><small>schermo intero, solo la figura</small></span>
+        <span><b>Live mode</b><small>full screen, just the pattern</small></span>
         <kbd>L</kbd>
       </button>
 
-      <nav id="tabs" class="tabs" aria-label="Catena dal suono all'immagine"></nav>
+      <nav id="tabs" class="tabs" aria-label="Chain from sound to image"></nav>
       <div id="controls">
         <section class="pane" data-tab="source">
           <div class="live" id="live-source"><span class="pulse"></span><span class="txt"></span></div>
           <section class="sec">
-            <h4 class="grp">Ingresso audio</h4>
+            <h4 class="grp">Audio input</h4>
             <div class="srcbtns">
-              <button data-src="mic">Microfono</button>
+              <button data-src="mic">Mic</button>
               <button data-src="file">File</button>
-              <button data-src="display">Scheda</button>
-              <button data-src="tone">Tono</button>
+              <button data-src="display">Tab</button>
+              <button data-src="tone">Tone</button>
             </div>
             <div class="when when-mic">
-              <label class="row" for="micSelect"><span>Dispositivo</span></label>
+              <label class="row" for="micSelect"><span>Device</span></label>
               <select id="micSelect"></select>
-              <p class="hint">Un ingresso di linea (mixer collegato a una scheda audio) compare qui come microfono: è il segnale più pulito.</p>
+              <p class="hint">A line input (a mixer plugged into an audio interface) shows up here as a microphone: it is the cleanest signal.</p>
             </div>
             <div class="when when-file">
               <audio id="player" controls></audio>
-              <p class="hint">Puoi anche trascinare un file audio sulla pagina.</p>
+              <p class="hint">You can also drop an audio file onto the page.</p>
             </div>
             <div class="when when-display">
-              <p class="hint">Nella finestra di Chrome scegli una scheda (o lo schermo intero su Windows) e spunta «Condividi audio».</p>
+              <p class="hint">In the Chrome dialog pick a tab (or the entire screen on Windows) and tick “Share audio”.</p>
             </div>
             <div class="when when-tone">
               <div class="ctl">
-                <div class="row"><span>Frequenza</span><output id="toneOut">440 Hz</output></div>
+                <div class="row"><span>Frequency</span><output id="toneOut">440 Hz</output></div>
                 <input type="range" id="toneFreq" min="0" max="1000" step="1">
               </div>
               <div class="presets" id="tonePresets"></div>
-              <label class="toggle"><input type="checkbox" id="toneSweep"><span>Glissando automatico</span></label>
+              <label class="toggle"><input type="checkbox" id="toneSweep"><span>Automatic sweep</span></label>
             </div>
             <div class="when when-tone when-file">
               <div class="ctl" data-help="monitor">
-                <div class="row"><span>Volume ascolto</span><output id="monOut"></output></div>
+                <div class="row"><span>Monitor volume</span><output id="monOut"></output></div>
                 <input type="range" id="monitor" min="0" max="1" step="0.01">
               </div>
             </div>
-            <button class="wide ghost when when-mic when-file when-display when-tone" id="stopSrc">Ferma la sorgente</button>
+            <button class="wide ghost when when-mic when-file when-display when-tone" id="stopSrc">Stop the source</button>
           </section>
 
           <section class="sec">
-            <h4 class="grp">Profilo musicale</h4>
+            <h4 class="grp">Music profile</h4>
             <div id="profiles" class="profiles"></div>
           </section>
         </section>
       </div>
 
       <section class="sec">
-        <h3>Azioni</h3>
+        <h3>Actions</h3>
         <div class="actions">
-          <button id="btnScatter">Spargi sabbia <kbd>R</kbd></button>
-          <button id="btnFreeze">Blocca <kbd>Spazio</kbd></button>
-          <button id="btnShot">Salva PNG <kbd>S</kbd></button>
-          <button id="btnFull">Schermo intero <kbd>F</kbd></button>
-          <button id="btnReset" class="ghost">Ripristina tutte le impostazioni</button>
+          <button id="btnScatter">Scatter sand <kbd>R</kbd></button>
+          <button id="btnFreeze">Freeze <kbd>Space</kbd></button>
+          <button id="btnShot">Save PNG <kbd>S</kbd></button>
+          <button id="btnFull">Fullscreen <kbd>F</kbd></button>
+          <button id="btnReset" class="ghost">Reset all settings</button>
         </div>
       </section>
     </div>
   </aside>
 
-  <!-- aiuto: compare accanto al pannello, all'altezza del comando sotto il mouse -->
+  <!-- help: appears beside the panel, level with the control under the mouse -->
   <div id="help" class="help" aria-live="polite">
     <div class="help-head"><span id="helpT"></span><output id="helpV"></output></div>
     <p class="help-what" id="helpW"></p>
@@ -107,64 +107,64 @@
   <div id="show" aria-hidden="true">
     <div id="showTitle"><div class="t"></div><div class="s"></div></div>
     <div id="showSrc">
-      <h2>Da dove arriva la musica?</h2>
-      <p>Per un DJ set il segnale migliore è l'uscita del mixer collegata a una scheda audio: la trovi tra i dispositivi qui sotto. Altrimenti il microfono capta la sala.</p>
-      <select id="showMic" aria-label="Dispositivo d'ingresso"></select>
+      <h2>Where is the music coming from?</h2>
+      <p>For a DJ set the best signal is the mixer output plugged into an audio interface: you'll find it among the devices below. Otherwise the microphone picks up the room.</p>
+      <select id="showMic" aria-label="Input device"></select>
       <div class="startbtns">
-        <button class="primary" data-start="mic">Ascolta il dispositivo</button>
-        <button data-start="display">Audio di una scheda</button>
-        <button data-start="file">File audio</button>
+        <button class="primary" data-start="mic">Listen to the device</button>
+        <button data-start="display">Audio from a tab</button>
+        <button data-start="file">Audio file</button>
       </div>
-      <button class="link" id="showSrcExit">Esci dalla modalità live</button>
+      <button class="link" id="showSrcExit">Leave live mode</button>
     </div>
     <div id="showBar">
-      <div class="sb-src" title="Livello d'ingresso (la lineetta è la soglia)">
+      <div class="sb-src" title="Input level (the tick is the gate)">
         <span id="sbDot"></span><span id="sbLabel">—</span>
         <span class="sb-meter"><i id="sbFill"></i><b id="sbGate"></b></span>
       </div>
-      <div class="sb-group" id="sbProfiles" role="group" aria-label="Profilo musicale"></div>
-      <div class="sb-group" id="sbMedium" role="group" aria-label="Materia (M)"></div>
-      <div class="sb-group sb-themes" id="sbThemes" role="group" aria-label="Tema"></div>
-      <button id="sbShape" class="icon" title="Forma del piatto (C)" aria-label="Cambia la forma del piatto">
+      <div class="sb-group" id="sbProfiles" role="group" aria-label="Music profile"></div>
+      <div class="sb-group" id="sbMedium" role="group" aria-label="Matter (M)"></div>
+      <div class="sb-group sb-themes" id="sbThemes" role="group" aria-label="Theme"></div>
+      <button id="sbShape" class="icon" title="Plate shape (C)" aria-label="Change the plate shape">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="2.5" width="8" height="8" rx="1"/><circle cx="17" cy="7" r="4.2"/><path d="M12 13.5l5.2 8.5H6.8z"/></svg>
       </button>
-      <button id="sbAuto" class="sb-auto" title="Regia automatica: cambia materia, forma e tema a tempo (A)" aria-pressed="false">
+      <button id="sbAuto" class="sb-auto" title="Autopilot: changes matter, shape and theme in time (A)" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c3.5 0 4.5 10 9 10H21M3 17h3.5c1.6 0 2.7-2 3.6-4.3M14 7.4c.6-.3 1.2-.4 1.9-.4H21"/><path d="M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg>
-        <span>Regia</span>
+        <span>Auto</span>
       </button>
-      <button id="sbExit">Esci <kbd>Esc</kbd></button>
+      <button id="sbExit">Exit <kbd>Esc</kbd></button>
     </div>
   </div>
 
   <div id="intro">
     <div class="card">
       <h1>Sandviz</h1>
-      <p class="lead">Un piatto di Chladni nel browser. Il suono fa vibrare il piatto e la sabbia scappa dalle zone che vibrano, fermandosi sulle <em>linee nodali</em>, dove il piatto resta immobile. Più alta la frequenza, più fitta la figura.</p>
+      <p class="lead">A Chladni plate in your browser. Sound makes the plate vibrate and the sand runs away from the parts that move, settling on the <em>nodal lines</em>, where the plate stays still. The higher the frequency, the denser the pattern.</p>
       <div class="startbtns">
         <button class="primary" data-start="mic">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          Ascolta il microfono
+          Listen to the microphone
         </button>
-        <button data-start="file">Carica un file audio</button>
-        <button data-start="display">Audio di una scheda</button>
-        <button data-start="tone">Generatore di toni</button>
+        <button data-start="file">Load an audio file</button>
+        <button data-start="display">Audio from a tab</button>
+        <button data-start="tone">Tone generator</button>
         <button class="golive" id="introLive">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>
-          Modalità live per un DJ set
+          Live mode for a DJ set
         </button>
       </div>
-      <p class="keys"><kbd>H</kbd> controlli · <kbd>L</kbd> live · <kbd>F</kbd> schermo intero · <kbd>Spazio</kbd> blocca · <kbd>R</kbd> spargi · <span class="nw"><kbd>1</kbd>–<kbd>5</kbd> temi</span> · <kbd>C</kbd> forma · <kbd>M</kbd> materia · <span class="nw"><kbd>←</kbd><kbd>→</kbd> profilo</span> · <kbd>A</kbd> regia (live)</p>
-      <button class="link" id="introClose">Guarda prima la demo</button>
+      <p class="keys"><kbd>H</kbd> controls · <kbd>L</kbd> live · <kbd>F</kbd> fullscreen · <kbd>Space</kbd> freeze · <kbd>R</kbd> scatter · <span class="nw"><kbd>1</kbd>–<kbd>5</kbd> themes</span> · <kbd>C</kbd> shape · <kbd>M</kbd> matter · <span class="nw"><kbd>←</kbd><kbd>→</kbd> profile</span> · <span class="nw"><kbd>A</kbd> autopilot (live)</span></p>
+      <button class="link" id="introClose">Watch the demo first</button>
     </div>
   </div>
 
   <input type="file" id="fileInput" accept="audio/*,video/*" hidden>
   <div id="toast" role="status"></div>
-  <div id="drop">Rilascia il file audio</div>
+  <div id="drop">Drop the audio file</div>
 
   <script>
-    // Se l'app non parte o si blocca, lo dice sullo schermo invece di restare ferma in silenzio.
-    // Script classico e stili in linea: funziona anche quando sono i moduli o il CSS a non caricarsi.
+    // If the app doesn't start or gets stuck, say so on screen instead of sitting there silently.
+    // Classic script and inline styles: it works even when the modules or the CSS fail to load.
     (function () {
       var errors = [];
       var box = null;
@@ -174,29 +174,29 @@
           box.setAttribute('role', 'alert');
           box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:rgba(8,8,10,.94);font:15px/1.5 system-ui,sans-serif;color:#e9e6df';
           box.innerHTML = '<div style="max-width:620px"><h2 style="margin:0 0 10px;font-size:20px;color:#e8b46a"></h2>'
-            + '<p style="margin:0 0 14px">Ricarica con <b>Ctrl+Shift+R</b>. Se non basta, ferma il server con Ctrl+C, rilancia <code>./start.sh</code> e ricarica. Se il messaggio resta, copia il testo qui sotto e mandalo.</p>'
+            + '<p style="margin:0 0 14px">Reload with <b>Ctrl+Shift+R</b>. If that doesn\'t help, stop the server with Ctrl+C, run <code>./start.sh</code> again and reload. If the message is still there, copy the text below and send it.</p>'
             + '<pre style="margin:0 0 14px;padding:12px;max-height:40vh;overflow:auto;white-space:pre-wrap;background:#141418;border:1px solid #2a2a30;border-radius:8px;font:12px/1.45 ui-monospace,monospace;user-select:text"></pre>'
-            + '<button type="button" style="font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #3a3a42;background:#1c1c22;color:inherit;cursor:pointer">Chiudi</button></div>';
+            + '<button type="button" style="font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #3a3a42;background:#1c1c22;color:inherit;cursor:pointer">Close</button></div>';
           box.querySelector('button').onclick = function () { box.remove(); box = null; };
           document.body.appendChild(box);
         }
         box.querySelector('h2').textContent = title;
-        box.querySelector('pre').textContent = detail || errors.join('\n') || 'Nessun dettaglio: apri la console con F12.';
+        box.querySelector('pre').textContent = detail || errors.join('\n') || 'No details: open the console with F12.';
       }
       window.sandvizFatal = fatal;
-      // in fase di cattura arrivano anche i file che non si caricano (uno script o un foglio di stile mancante)
+      // in the capture phase this also catches files that fail to load (a missing script or stylesheet)
       window.addEventListener('error', function (e) {
         var el = e.target;
         if (el && el !== window && (el.src || el.href)) {
-          errors.push((el.tagName === 'SCRIPT' ? 'Modulo non caricato (lui o un file che importa): ' : 'File non caricato: ') + (el.src || el.href));
+          errors.push((el.tagName === 'SCRIPT' ? 'Module not loaded (it or a file it imports): ' : 'File not loaded: ') + (el.src || el.href));
         } else {
           errors.push((e.message || String(e.error)) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
         }
         if (errors.length > 20) errors.shift();
-        if (!window.sandviz) fatal('Sandviz non è partito');
+        if (!window.sandviz) fatal('Sandviz did not start');
       }, true);
       window.addEventListener('load', function () {
-        setTimeout(function () { if (!window.sandviz) fatal('Sandviz non è partito'); }, 6000);
+        setTimeout(function () { if (!window.sandviz) fatal('Sandviz did not start'); }, 6000);
       });
     })();
   </script>

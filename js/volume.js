@@ -1,20 +1,20 @@
-// Volume 3D: particelle sospese in un cubo pieno di fluido.
+// 3D volume: particles suspended in a fluid-filled cube.
 //
-// In un volume l'onda stazionaria non ha linee nodali ma superfici nodali. Modi del cubo con le
-// pareti libere: cos(aπX)·cos(bπY)·cos(cπZ), X,Y,Z ∈ [0,1]. Sommando le permutazioni di (a, b, c),
-// che vibrano alla stessa frequenza, le superfici si curvano: (0,0,1) dà cos πX + cos πY + cos πZ = 0,
-// una superficie simile alla P di Schwarz. Le particelle pesanti si raccolgono sulle superfici ferme
-// (come la sabbia sulle linee). Un piano orizzontale che scorre mostra la sezione: una sezione
-// piana delle superfici è fatta di linee, simili alle figure di un piatto.
+// In a volume the standing wave has nodal surfaces, not nodal lines. Modes of the cube with
+// free walls: cos(aπX)·cos(bπY)·cos(cπZ), X,Y,Z ∈ [0,1]. Summing the permutations of (a, b, c),
+// which vibrate at the same frequency, curves the surfaces: (0,0,1) gives cos πX + cos πY + cos πZ = 0,
+// a surface similar to the Schwarz P surface. Heavy particles gather on the still surfaces
+// (like sand on the lines). A sliding horizontal plane shows the cross-section: a planar section
+// of the surfaces is made of lines, similar to the patterns on a plate.
 //
-// Stato su GPU: due texture RGBA32F per particella (posizione + velocità), ping-pong con MRT.
-// Il campo si calcola nello shader dai termini dei modi attivi (niente griglia 3D).
+// State on the GPU: two RGBA32F textures per particle (position + velocity), ping-pong with MRT.
+// The field is computed in the shader from the terms of the active modes (no 3D grid).
 
 import { GRAIN_COLOR, PART_FRAG } from './render.js';
 import { medium } from './sim.js';
 
 const TW = 512;
-const MAXT = 36; // termini cos·cos·cos al massimo (5 modi × 6 permutazioni)
+const MAXT = 36; // max cos·cos·cos terms (5 modes × 6 permutations)
 
 function perms(t) {
   const out = [], seen = new Set();
@@ -35,9 +35,9 @@ function cubeModeList() {
         if (!n) continue;
         const lam = l * l + m * m + n * n;
         const ps = perms([l, m, n]);
-        // somma simmetrica: massimo |u| nell'angolo (0,0,0) = numero di termini
+        // symmetric sum: max |u| at the corner (0,0,0) = number of terms
         list.push({ lam, label: `(${l}, ${m}, ${n}) +`, terms: ps.map((p) => [...p, 1 / ps.length]) });
-        // differenza tra due permutazioni cicliche: un'altra famiglia di superfici, stessa frequenza
+        // difference of two cyclic permutations: another family of surfaces, same frequency
         const c1 = [m, n, l];
         if (ps.length > 1 && c1.join() !== [l, m, n].join()) {
           list.push({ lam: lam + 1e-3, label: `(${l}, ${m}, ${n}) −`, terms: [[l, m, n, 0.5], [...c1, -0.5]] });
@@ -91,12 +91,12 @@ void main(){
   }
   gu *= 0.5*PI;
   float A = abs(u);
-  vec3 g = (u/(A + 0.015))*gu;                 // ≈ ∇|u|, ammorbidito vicino al nodo
+  vec3 g = (u/(A + 0.015))*gu;                 // ≈ ∇|u|, softened near the node
   uint h1 = hash(uint(ip.x) + uint(ip.y)*512U + uFrame*2654435761U);
   uint h2 = hash(h1 ^ 0x9e3779b9U);
   uint h3 = hash(h2 ^ 0x85ebca6bU);
   vec3 r = vec3(float(h1), float(h2), float(h3))*(2.0/4294967296.0) - 1.0;
-  // stesse regole del piatto (gpusim.js): salti dove vibra, deriva verso le superfici ferme
+  // same rules as the plate (gpusim.js): hops where it vibrates, drift toward the still surfaces
   float nu = uVisc;
   float hop = (1.0 - nu)*(1.0 - nu)*clamp(uW, 0.0, 1.0);
   float amp = (A*uJ + uBase)*hop + uK*(0.3 + 0.7*A)*(1.0 - 0.65*(1.0 - hop)) + uBrown;
@@ -113,7 +113,7 @@ void main(){
   oV = vec4(v, 0.0);
 }`;
 
-// proiezione: rotazione attorno all'asse verticale (z del cubo), inclinazione, prospettiva
+// projection: rotation about the vertical axis (cube z), tilt, perspective
 const PROJ = `
 uniform vec2 uRes;
 uniform vec2 uCenter;
@@ -125,8 +125,8 @@ vec3 project(vec3 p){
   float cy = cos(uYaw), sy = sin(uYaw);
   vec3 q = vec3(cy*p.x - sy*p.y, sy*p.x + cy*p.y, p.z);
   float cp = cos(uPitch), sp = sin(uPitch);
-  float yr = q.y*sp + q.z*cp;   // in alto sullo schermo
-  float zr = q.y*cp - q.z*sp;   // profondità: positiva = lontano
+  float yr = q.y*sp + q.z*cp;   // up on screen
+  float zr = q.y*cp - q.z*sp;   // depth: positive = far
   float k = uDist*0.5/(uDist + zr);
   vec2 px = uCenter + vec2(q.x, yr)*k*uHalf;
   gl_Position = vec4(px/uRes*2.0 - 1.0, 0.0, 1.0);
@@ -150,11 +150,11 @@ void main(){
   float k = uDist*0.5/(uDist + pr.z);
   gl_PointSize = uSize*(0.7 + 0.6*aSeed.y)*k*1.15;
   vec3 c = grainColor(aSeed, clamp(s.w*0.9, 0.0, 1.0));
-  // profondità: i granelli vicini sono più luminosi, i lontani più freddi
+  // depth: near grains are brighter, far ones are cooler
   float far = clamp((pr.z + 1.2)/2.4, 0.0, 1.0);
   float depth = mix(1.35, 0.35, far);
   c = mix(c, c*vec3(0.65, 0.75, 1.15), far*0.6);
-  // piano di taglio: le particelle vicine al piano si accendono, le altre si abbassano
+  // slice plane: particles near the plane light up, the others dim
   float near = exp(-pow((s.z - uSliceZ)/0.04, 2.0));
   vCol = c*depth*(1.0 - 0.85*uSlice*(1.0 - near)) + uAccent*near*uSlice*1.2;
 }`;
@@ -170,7 +170,7 @@ uniform vec3 uCol;
 out vec4 o;
 void main(){ o = vec4(uCol, 1.0); }`;
 
-// 12 spigoli del cubo
+// 12 cube edges
 const EDGES = (() => {
   const v = [];
   const c = [-1, 1];
@@ -189,7 +189,7 @@ export class Volume {
       const v = new Volume(gl, max);
       return v.ok ? v : null;
     } catch (e) {
-      console.warn('Volume 3D non disponibile:', e);
+      console.warn('3D volume unavailable:', e);
       return null;
     }
   }
@@ -238,7 +238,7 @@ export class Volume {
     this.ok = !!(this.a && this.b);
     if (!this.ok) return;
 
-    // spigoli del cubo (24 vertici) + contorno del piano di taglio (8 vertici, aggiornati a ogni fotogramma)
+    // cube edges (24 vertices) + slice plane outline (8 vertices, updated every frame)
     this.lineData = new Float32Array(EDGES.length + 24);
     this.lineData.set(EDGES);
     this.lineVao = gl.createVertexArray();
@@ -275,7 +275,7 @@ export class Volume {
     return { p, loc };
   }
 
-  // interfaccia comune con Field (per l'analisi)
+  // interface shared with Field (for the analysis)
   modeCount() { return this.modes.length; }
   modeLabel(k) { return this.modes[k] ? this.modes[k].label : ''; }
 
@@ -314,7 +314,7 @@ export class Volume {
     this.scatterRange(0, this.count);
   }
 
-  // active: [{k, w}] come per il piatto. Termini pesati e normalizzati al massimo di |u| nel cubo.
+  // active: [{k, w}] as for the plate. Terms weighted and normalized to the max of |u| in the cube.
   compute(active) {
     const T = this.terms;
     let n = 0;
@@ -327,7 +327,7 @@ export class Volume {
         n++;
       }
     }
-    // massimo di |u| su una griglia 7×7×7 (gli angoli compresi): la somma di più modi non supera 1
+    // max of |u| on a 7×7×7 grid (corners included): the sum of several modes does not exceed 1
     let mx = 1e-6;
     const cs = [];
     for (let i = 0; i < n; i++) {
@@ -382,7 +382,7 @@ export class Volume {
     const t = this.a; this.a = this.b; this.b = t;
   }
 
-  // camera e piano di taglio: rotazione lenta, inclinazione che sale con il taglio per guardarlo dall'alto
+  // camera and slice plane: slow rotation, tilt that rises with the slice to view it from above
   animate(dt, kick, P) {
     this.t += dt;
     this.yaw = (this.yaw + dt * (0.11 + 0.25 * kick)) % (2 * Math.PI);
@@ -401,7 +401,7 @@ export class Volume {
       gl.uniform1f(loc.uPitch, this.pitch);
       gl.uniform1f(loc.uDist, 4.2);
     };
-    // particelle
+    // particles
     const d = this.pDraw.loc;
     gl.useProgram(this.pDraw.p);
     cam(d);
@@ -409,7 +409,7 @@ export class Volume {
     gl.uniform1i(d.uTheme, th.idx);
     gl.uniform1f(d.uHue, S.hue);
     gl.uniform1f(d.uTime, S.time);
-    // tanti granelli si sovrappongono in proiezione: ognuno vale un terzo, così i fogli non diventano bianchi
+    // many grains overlap in projection: each counts for a third, so the sheets don't turn white
     gl.uniform1f(d.uGain, gain * 0.32);
     gl.uniform1f(d.uSliceZ, this.sliceZ);
     gl.uniform1f(d.uSlice, S.slice);
@@ -423,7 +423,7 @@ export class Volume {
     gl.bindVertexArray(S.seedVao);
     gl.drawArrays(gl.POINTS, 0, this.count);
 
-    // spigoli e contorno del piano
+    // edges and plane outline
     const z = this.sliceZ, q = this.lineData, o = EDGES.length;
     const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let i = 0; i < 4; i++) {
@@ -447,7 +447,7 @@ export class Volume {
     gl.bindVertexArray(null);
   }
 
-  // |u| medio sulle prime 4096 particelle (diagnostica: scende quando si formano le superfici)
+  // mean |u| over the first 4096 particles (diagnostic: drops as the surfaces form)
   meanA() {
     const gl = this.gl;
     const n = Math.min(this.count, 4096), rows = Math.ceil(n / TW);

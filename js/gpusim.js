@@ -1,10 +1,10 @@
-// Simulazione dei granelli sulla GPU (WebGL2, ping-pong tra due texture RGBA32F).
-// Stessa regola fisica di sim.js, ma ogni granello è un texel: x, y, vx, vy.
-// Le posizioni non tornano mai sulla CPU: il renderer le legge direttamente dalla texture.
+// Grain simulation on the GPU (WebGL2, ping-pong between two RGBA32F textures).
+// Same physical rule as sim.js, but each grain is a texel: x, y, vx, vy.
+// Positions never go back to the CPU: the renderer reads them straight from the texture.
 
 import { SHAPE_ID, triPoint, medium } from './sim.js';
 
-const TW = 512; // larghezza della texture di stato (granelli per riga)
+const TW = 512; // state texture width (grains per row)
 
 const VERT = `#version 300 es
 const vec2 P[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
@@ -22,10 +22,10 @@ uniform float uK;
 uniform float uPull;
 uniform float uBase;
 uniform float uInert;
-uniform float uVisc;    // viscosità del mezzo: 0 aria … 1 miele
-uniform float uW;       // peso: 1 sabbia pesante … -1 polvere leggera
-uniform float uBrown;   // agitazione casuale uniforme (mezzo viscoso, polvere)
-uniform float uSwirl;   // vortici dello streaming acustico
+uniform float uVisc;    // medium viscosity: 0 air … 1 honey
+uniform float uW;       // weight: 1 heavy sand … -1 light dust
+uniform float uBrown;   // uniform random agitation (viscous medium, dust)
+uniform float uSwirl;   // acoustic streaming vortices
 uniform int uShape;
 uniform uint uFrame;
 out vec4 o;
@@ -49,18 +49,18 @@ void main(){
   vec2 p = s.xy, v = s.zw;
   vec3 fu = fieldAt(p);
   float A = abs(fu.x);
-  vec2 g = (fu.x/(A + 0.015))*fu.yz;          // ≈ ∇|u|, ammorbidito vicino al nodo
+  vec2 g = (fu.x/(A + 0.015))*fu.yz;          // ≈ ∇|u|, softened near the node
   uint h1 = hash(uint(ip.x) + uint(ip.y)*512U + uFrame*2654435761U);
   uint h2 = hash(h1 ^ 0x9e3779b9U);
   vec2 r = vec2(float(h1), float(h2))*(2.0/4294967296.0) - 1.0;
-  // salti: solo i granelli pesanti, e meno in un mezzo viscoso; a viscosità 0 e peso 1 è la sabbia di sempre
+  // hops: heavy grains only, and fewer in a viscous medium; at viscosity 0 and weight 1 it is the usual sand
   float nu = uVisc;
   float hop = (1.0 - nu)*(1.0 - nu)*clamp(uW, 0.0, 1.0);
   float amp = (A*uJ + uBase)*hop + uK*(0.3 + 0.7*A)*(1.0 - 0.65*(1.0 - hop)) + uBrown;
-  // deriva verso i nodi (pesanti) o verso i ventri (leggeri); nel miele tutto rallenta
+  // drift toward the nodes (heavy) or toward the antinodes (light); in honey everything slows down
   float sp = 1.0/(1.0 + 5.0*nu*nu*nu);
   vec2 drift = g*(uPull*uW*(1.0 + 2.0*nu)*sp);
-  // streaming: corrente lungo le curve di livello di u, a verso opposto nelle zone + e −
+  // streaming: a current along the level curves of u, in opposite directions in the + and − zones
   vec2 swirl = (uSwirl*fu.x)*vec2(-fu.z, fu.y);
   v = v*(uInert*(1.0 - nu)) + r*amp - drift + swirl;
   p += v;
@@ -69,7 +69,7 @@ void main(){
     float rr = length(p);
     if (rr > R) { vec2 n = p/rr; p = n*max(2.0*R - rr, 0.0); v -= 2.0*dot(v, n)*n; }
   } else if (uShape == 2) {
-    // triangolo: tre lati, riflessioni ripetute (dopo un cambio di forma un granello può essere lontano)
+    // triangle: three sides, repeated reflections (after a shape change a grain may be far outside)
     const float H = 0.8660254, M = 0.008;
     const vec2 N1 = vec2(0.8660254, 0.5), N2 = vec2(-0.8660254, 0.5);
     for (int it = 0; it < 3; it++) {
@@ -91,14 +91,14 @@ void main(){
 }`;
 
 export class GpuSand {
-  // restituisce null se la GPU non può fare da render target float
+  // returns null if the GPU cannot render to a float target
   static create(gl, max) {
     if (!gl.getExtension('EXT_color_buffer_float')) return null;
     try {
       const s = new GpuSand(gl, max);
       return s.ok ? s : null;
     } catch (e) {
-      console.warn('Simulazione GPU non disponibile, uso la CPU:', e);
+      console.warn('GPU simulation unavailable, using the CPU:', e);
       return null;
     }
   }
@@ -159,7 +159,7 @@ export class GpuSand {
     this.scatterRange(0, this.max);
   }
 
-  // texture con lo stato corrente (lettura) per il renderer
+  // texture holding the current state (read side) for the renderer
   get stateTex() {
     return this.a.tex;
   }
@@ -175,7 +175,7 @@ export class GpuSand {
     const gl = this.gl, circle = this.shape === 'circle', tri = this.shape === 'triangle';
     gl.bindTexture(gl.TEXTURE_2D, this.a.tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    // riga per riga (le righe parziali agli estremi caricano solo la parte necessaria)
+    // row by row (partial rows at either end upload only the part needed)
     for (let row = Math.floor(a / TW); row * TW < b; row++) {
       const x0 = Math.max(a, row * TW) - row * TW;
       const x1 = Math.min(b, (row + 1) * TW) - row * TW;
@@ -203,7 +203,7 @@ export class GpuSand {
   }
 
   setShape(shape) {
-    this.shape = shape; // i granelli fuori dal cerchio vengono riflessi dentro al passo successivo
+    this.shape = shape; // grains outside the circle get reflected back inside on the next step
   }
 
   scatter() {
@@ -212,7 +212,7 @@ export class GpuSand {
 
   step(dt, field, drive, kick, P) {
     const gl = this.gl, G = field.G;
-    // campo: u e gradiente, già interleaved (RGB32F) in field.data
+    // field: u and gradient, already interleaved (RGB32F) in field.data
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.fieldTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -248,7 +248,7 @@ export class GpuSand {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.a.tex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.b.fbo);
-    // basta aggiornare le righe con granelli visibili
+    // only the rows with visible grains need updating
     const rows = Math.min(this.TH, Math.ceil(this.count / TW));
     gl.viewport(0, 0, TW, rows);
     gl.disable(gl.BLEND);
@@ -258,7 +258,7 @@ export class GpuSand {
     const t = this.a; this.a = this.b; this.b = t;
   }
 
-  // posizioni lette dalla GPU (solo per diagnostica: è lento)
+  // positions read back from the GPU (diagnostics only: it is slow)
   readPositions(n) {
     const gl = this.gl;
     n = Math.min(n, this.count);
@@ -271,7 +271,7 @@ export class GpuSand {
   }
 
   meanA(field) {
-    // i primi 4096 granelli bastano come campione (la lettura dalla GPU è sincrona e costosa)
+    // the first 4096 grains are enough as a sample (reading from the GPU is synchronous and expensive)
     const d = this.readPositions(4096);
     const n = Math.min(this.count, 4096);
     let s = 0;

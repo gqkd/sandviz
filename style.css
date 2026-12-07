@@ -14,7 +14,7 @@
   --accent-ink: #1a140b;
   --warn: #ff8a6e;
   --ok: #8fd18a;
-  --panel-w: 360px; /* come PANEL_W in main.js */
+  --panel-w: 360px; /* same as PANEL_W in main.js */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: dark;
@@ -96,8 +96,8 @@ body.nohud #spec, body.nohud #hud { display: none; }
 .belowtag { display: none; margin-top: 6px; font-size: 12px; color: var(--warn); }
 #hud.below .belowtag { display: block; }
 #hud.below #meterFill { background: #6c6a66; }
-#srcDot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
-#srcDot.live { background: #ff5a4e; }
+#srcDot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #555; }
+#srcDot.on { background: #ff5a4e; }
 #fps { margin-left: 8px; opacity: 0.6; pointer-events: auto; }
 body.light #hud { color: #2b2721; text-shadow: none; }
 body.light #hud .brand { color: #9a5f1c; }
@@ -108,7 +108,7 @@ body.light #meterGate { background: rgba(0, 0, 0, 0.5); }
 body.light .belowtag { color: #b5402a; }
 .nw { white-space: nowrap; }
 
-/* ---------------------------------------------------------------- controlli comuni */
+/* ---------------------------------------------------------------- common controls */
 button {
   font: inherit;
   color: var(--text);
@@ -155,7 +155,7 @@ audio { width: 100%; height: 36px; }
 .toggle { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; margin: 10px 0; }
 .toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
 
-/* slider con riempimento fino al cursore (--p impostato da JS) */
+/* slider filled up to the thumb (--p set from JS) */
 input[type="range"] {
   --p: 50%;
   --fill-a: rgba(236, 232, 223, 0.22);
@@ -192,7 +192,7 @@ input[type="range"]:focus-visible { outline: none; }
 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f4efe5; border: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
 
-/* campioni dei temi */
+/* theme swatches */
 .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .sw-sand { background: radial-gradient(circle at 35% 35%, #f3e1b9, #b98f5a 70%, #3a3f45 72%); }
 .sw-neon { background: radial-gradient(circle at 35% 35%, #b4f2ff, #3fb6ff 55%, #0a0a1c 72%); }
@@ -200,7 +200,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .sw-ink { background: radial-gradient(circle at 35% 35%, #2a2422, #2a2422 45%, #efe9dc 50%); }
 .sw-spectrum { background: conic-gradient(#ff5e7a, #ffc35e, #b6f36a, #5ee6ff, #8a7dff, #ff5e7a); }
 
-/* ---------------------------------------------------------------- pannello */
+/* ---------------------------------------------------------------- panel */
 #panelToggle {
   position: fixed;
   top: 16px;
@@ -259,7 +259,7 @@ body.panel-open #panel { transform: none; }
   font-weight: 600;
 }
 
-/* invito alla modalità live */
+/* live mode call to action */
 .cta {
   width: 100%;
   display: flex;
@@ -302,7 +302,7 @@ body.panel-open #panel { transform: none; }
 #panel[data-src="display"] .when-display,
 #panel[data-src="tone"] .when-tone { display: block; }
 
-/* profili musicali */
+/* music profiles */
 .profiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .prof {
   display: flex;
@@ -326,7 +326,7 @@ body.panel-open #panel { transform: none; }
 .prof.tweaked small { color: var(--accent); }
 .sb-group button.tweaked::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
 
-/* schede: la catena dal suono all'immagine */
+/* tabs: the chain from sound to image */
 .tabs {
   position: sticky;
   top: -14px;
@@ -400,7 +400,7 @@ body.panel-open #panel { transform: none; }
 .live .pulse.hit { animation: hit 260ms var(--ease); }
 @keyframes hit { from { opacity: 1; transform: scale(1.8); } to { opacity: 0.55; transform: none; } }
 
-/* gruppi dentro una scheda: più spazio sopra che sotto */
+/* groups inside a tab: more space above than below */
 .grp {
   display: flex;
   align-items: center;
@@ -423,8 +423,8 @@ body.panel-open #panel { transform: none; }
 .ctl-toggle .row { margin: 0; align-items: center; }
 .ctl > button.wide { margin-top: 0; }
 
-/* valore cambiato rispetto al profilo o al valore iniziale: pallino nel margine (il nome non si sposta),
-   valore e riempimento in oro, freccia per tornare indietro */
+/* value changed from the profile or the initial value: dot in the margin (the name doesn't shift),
+   value and fill in gold, arrow to revert */
 .ctl.mod::before {
   content: '';
   position: absolute;
@@ -453,14 +453,14 @@ body.panel-open #panel { transform: none; }
 .ctl.mod .rst { display: grid; }
 .rst:hover { color: var(--accent); background: var(--accent-soft); }
 
-/* comando senza effetto con le impostazioni attuali: solo il nome e il motivo, in una riga */
+/* control with no effect under the current settings: just the name and the reason, on one line */
 .ctl.off { padding-bottom: 8px; }
 .ctl.off > :not(.row):not(.offnote) { display: none; }
 .ctl.off .row { margin-bottom: 0; }
 .ctl.off .row > :first-child, .ctl.off .row output { opacity: 0.5; }
 .ctl.off .offnote { display: block; }
 
-/* rifiniture chiuse in fondo alla scheda */
+/* collapsed fine-tuning at the bottom of the tab */
 .adv { margin: 16px 0 2px; border-top: 1px solid var(--line); }
 .adv summary {
   display: flex;
@@ -484,7 +484,7 @@ body.panel-open #panel { transform: none; }
 .pane .reset-tab { margin-top: 14px; }
 .pane .sec { padding: 0 0 6px; border-bottom: 0; }
 
-/* aiuto: scheda accanto al pannello, all'altezza del comando sotto il mouse */
+/* help: card beside the panel, level with the control under the mouse */
 .help {
   position: fixed;
   z-index: 7;
@@ -537,7 +537,7 @@ body:not(.panel-open) .help, body.show .help { display: none; }
 .help-ends .end b { display: block; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .help-note { grid-column: 1 / -1; margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
 
-/* ---------------------------------------------------------------- modalità live */
+/* ---------------------------------------------------------------- live mode */
 #show { display: none; }
 body.show #show { display: block; }
 body.show #hud, body.show #spec, body.show #panel, body.show #panelToggle { display: none; }
@@ -562,7 +562,7 @@ body.show.idle { cursor: none; }
 
 #showBar {
   position: fixed;
-  /* centrata senza left: 50% (che dimezzerebbe la larghezza disponibile e la manderebbe a capo) */
+  /* centered without left: 50% (which would halve the available width and make it wrap) */
   left: 16px;
   right: 16px;
   margin-inline: auto;
@@ -724,7 +724,7 @@ button.link:hover { color: var(--text); background: none; }
 }
 body.dragging #drop { display: grid; }
 
-/* la barra live va su due righe quando non ci sta: profili sopra, il resto sotto */
+/* the live bar wraps onto two rows when it doesn't fit: profiles on top, the rest below */
 @media (max-width: 1400px) {
   #showBar { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
   #sbProfiles { order: -1; flex-basis: 100%; justify-content: center; border-left: 0; padding-left: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }

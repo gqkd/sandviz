@@ -1,242 +1,202 @@
 # Sandviz
 
-Piatto di Chladni nel browser: ascolta l'audio (microfono, file, audio di una scheda o un tono)
-e mostra in tempo reale la sabbia che si raccoglie sulle linee nodali del piatto (quadrato, cerchio o
-triangolo). Al posto della sabbia può mostrare un velo di liquido o particelle sospese in un volume 3D,
-con luci di scena a tempo per proiettarlo dietro a chi suona.
+A Chladni plate in your browser. Sandviz listens to a microphone, an audio file, a browser tab or a test
+tone, and shows sand gathering in real time on the nodal lines of a vibrating plate. It was built to be
+projected behind a DJ set.
 
-## Avvio
+![Live mode: gold sand on the nodal lines of a square plate](docs/images/hero.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/triangle.jpg" alt="Grains on a triangular plate, Neon theme"></td>
+    <td width="50%"><img src="docs/images/circle.jpg" alt="Grains on a circular plate, Sand theme"></td>
+  </tr>
+  <tr>
+    <td align="center">Grains on a triangle</td>
+    <td align="center">Grains on a circle</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/liquid.jpg" alt="Liquid on a circular plate: LED rings reflected on a mercury-like surface"></td>
+    <td width="50%"><img src="docs/images/volume.jpg" alt="3D volume: particles gathering on the still surfaces of a standing wave"></td>
+  </tr>
+  <tr>
+    <td align="center">Liquid</td>
+    <td align="center">3D volume</td>
+  </tr>
+</table>
+
+## Quick start
 
 ```bash
-./start.sh          # oppure: ./start.sh 9000 per un'altra porta
+./start.sh          # or ./start.sh 9000 for another port
 ```
 
-Poi apri **http://localhost:8765** in Chrome o Edge (anche dal browser di Windows: WSL inoltra `localhost`).
-Usa proprio `localhost`: con l'IP di WSL la pagina non è un contesto sicuro e il microfono non è disponibile.
-Non serve installare niente (solo `python3` per servire i file statici). `start.sh` usa `serve.py`, che fa come
-`python3 -m http.server` ma vieta la cache: ricaricando la pagina arrivano sempre i file aggiornati.
-Se l'app non parte o si blocca, la pagina mostra l'errore; ricarica con `Ctrl+Shift+R`, e se resta
-riavvia `./start.sh`.
+Open **http://localhost:8765** in Chrome or Edge. The only requirement is `python3`, which serves the
+static files.
 
-## Sorgenti
+- Use `localhost`, not the machine's IP address. Browsers only allow the microphone in a secure context.
+  Under WSL, the Windows browser reaches `localhost` too.
+- `serve.py` disables caching, so a reload always gets the latest files. If the app fails to start, the page
+  shows the error. Reload with `Ctrl+Shift+R`; if the error persists, restart `./start.sh`.
 
-- **Microfono**: cancellazione eco, soppressione rumore e controllo automatico del guadagno sono
-  disattivati, così musica e toni sostenuti arrivano intatti. Il microfono non viene mandato alle casse.
-- **File**: trascina un file audio sulla pagina o usa il pulsante; va in loop.
-- **Scheda**: condivide l'audio di una scheda di Chrome (spunta «Condividi audio»).
-  Su Windows, scegliendo lo schermo intero, dovrebbe catturare anche l'audio di sistema
-  (questa sorgente non è stata provata nei test automatici).
-- **Tono**: generatore sinusoidale con preset e glissando automatico, per esplorare le figure frequenza per frequenza.
+## Sound sources
 
-## Modalità live (DJ set)
+| Source | Notes |
+|---|---|
+| **Mic** | Echo cancellation, noise suppression and auto gain are off, so music reaches the analysis intact. A mixer plugged into an audio interface shows up here as a line input, which is the cleanest signal for a DJ set. |
+| **File** | Pick one or drop it on the page. It loops. |
+| **Tab** | Shares the audio of a Chrome tab (tick "Share audio"). On Windows, sharing the entire screen should also capture system audio. The automated tests don't cover this source. |
+| **Tone** | Sine generator with presets and an automatic sweep, for exploring the patterns one frequency at a time. |
 
-Pulsante dorato in cima al pannello, tasto `L`, oppure «Modalità live per un DJ set» nella schermata iniziale.
-Nasconde pannello e informazioni, porta il piatto al centro quasi a tutta altezza, prova a passare a schermo
-intero e chiede al sistema di non spegnere lo schermo.
+## Live mode
 
-- Se non c'è ancora una sorgente, chiede da dove arriva la musica. Per un DJ set il segnale migliore è
-  l'uscita del mixer collegata a una scheda audio, che compare tra i dispositivi d'ingresso.
-  Altrimenti il microfono capta la sala.
-- Muovendo il mouse compare una barra con livello d'ingresso (la lineetta è la soglia), profili, materia,
-  temi, forma del piatto, regia automatica e uscita. Dopo 2,6 s senza movimento la barra e il cursore spariscono.
-  Sotto i 1400 px di larghezza i profili vanno su una riga a parte.
-- Tasti: `←` `→` profilo precedente/successivo, `1`–`5` tema, `C` forma, `M` materia, `A` regia automatica,
-  `R` spargi, `Esc` (o `L`, `F`) esce. Uscendo dallo schermo intero si esce anche dalla modalità.
-- **Regia automatica** (pulsante «Regia» o `A`): per proiettare tutta la notte senza toccare niente. Ogni
-  16 battute (8–64, scheda Luci), sul colpo di cassa, cambia materia, forma o tema; senza cassa cambia a tempo.
-  Non usa Inchiostro, che al buio abbaglia. Non salva niente: uscendo dalla modalità live torna l'aspetto
-  scelto. Una scelta a mano (tema, forma, materia) la spegne e tiene quello che si vede in quel momento.
-- `?live=1` nell'URL apre direttamente la modalità, ma nella finestra: il browser concede lo schermo intero
-  solo dopo un clic o un tasto.
+Press `L`, click the gold button at the top of the panel, or choose "Live mode for a DJ set" on the start
+screen. The panel and readouts disappear and the plate fills the screen. The browser tries to go fullscreen
+and keeps the screen awake. Move the mouse to bring up a bar with the input level, profiles, matter, themes,
+plate shape, autopilot and exit.
 
-## Profili musicali
+**Autopilot** (`A`, or the Auto button) lets the projection run all night without anyone at the controls.
+Every 16 bars it changes matter, shape or theme, timed to a kick drum hit. You can set it to 8–64 bars in the
+Lights tab, and without a kick it keeps time on its own. It never saves anything, and any manual choice turns
+it off.
 
-Un profilo regola insieme analisi, sabbia, scie e pulsazione per un genere. Non tocca soglia, sensibilità,
-auto-livello, tema e forma: cambiando genere a metà serata la sabbia non finisce sotto soglia e l'aspetto
-resta quello scelto.
+| Key | Action |
+|---|---|
+| `H` | Show or hide the panel |
+| `L` | Live mode |
+| `F` | Fullscreen |
+| `Space` | Freeze the sand |
+| `R` | Scatter the sand |
+| `S` | Save a PNG |
+| `C` | Plate shape: square, circle, triangle |
+| `M` | Matter: grains, liquid, 3D volume |
+| `1`–`5` | Theme: Sand, Neon, Gold, Ink, Spectrum |
+| `←` `→` | Previous or next profile |
+| `I` | Spectrum and info |
+| `A` | Autopilot (live mode only) |
+| `Esc` | Leave live mode |
 
-| Profilo | Cambio di figura | Carattere |
+## Music profiles
+
+A profile sets analysis, matter, trails and pulse together for one genre. It leaves the noise gate,
+sensitivity, theme and shape alone, so you can switch genre mid-set without the sand dropping below the gate
+or the look changing.
+
+| Profile | Pattern change | Character |
 |---|---|---|
-| Techno | a ogni colpo di cassa | una figura sola, netta, scossa forte |
-| House | ogni 2 colpi | due figure che seguono gli accordi |
-| Drum & bass | a ogni colpo | più peso agli acuti, scossa molto forte |
-| Hip hop | ogni 2 colpi (anche sul rullante) | transizioni morbide, scossa marcata |
-| Pop / Rock | ogni 2 colpi | due figure, scossa moderata |
-| Ambient | ogni ~1 s o sugli attacchi | fino a tre figure, transizioni lente, scie lunghe |
+| Techno | every hit | one sharp pattern, strong shake |
+| House | every 2 hits | two patterns that follow the chords |
+| Drum & bass | every hit | more weight on the treble, very strong shake |
+| Hip hop | every 2 hits, snare included | soft transitions, marked shake |
+| Pop / Rock | every 2 hits | two patterns, moderate shake |
+| Ambient | about once a second, or on attacks | up to three patterns, slow transitions, long trails |
 
-**Personale** sono le tue regolazioni: quello che cambi a mano mentre è attivo resta lì, anche dopo essere
-passato a un genere e tornato indietro. Se ritocchi un comando con un genere attivo, il genere resta
-selezionato e diventa «ritoccato» (puntino nella barra live); Personale non cambia. Scegliendo di nuovo il
-genere si torna ai suoi valori.
+**Personal** holds your own settings. If you adjust a control while a genre is active, the genre is marked
+as tweaked, and picking it again restores its values. The profiles were tuned offline on synthetic tracks of
+each genre, so treat them as starting points for real music.
 
-I profili sono tarati con un banco di prova offline su brani sintetici di ogni genere, con casse e cambi
-d'accordo noti. Sono punti di partenza da ritoccare sulla musica vera. Criteri della taratura: 0,5–2 cambi
-di figura per battuta, cambi sul beat, risposta ai cambi d'accordo entro una battuta, figura leggibile per
-gran parte del tempo. Misure finali sui sei brani:
+## Control panel
 
-| | Cambi di figura per battuta | Cambi sul beat | Figura formata |
-|---|---|---|---|
-| Valori iniziali («Libero»), 60 fps | 14–38 | 23–33% | 9–46% (ambient 93%) |
-| Profili, 60 fps | 0,8–1,5 | 100% (ambient 69%) | 69–96% |
-| Profili, 20 fps | 0,8–2,5 | 100% (ambient 83%) | 47–94% |
+![The app with the control panel open: the help card explains "Reactivity to change" in the Analysis tab](docs/images/panel.jpg)
 
-A 20 fps la techno arriva a 2,5 cambi per battuta, un po' sopra il criterio.
+Six tabs follow the chain from sound to image:
 
-## Materia: granelli, liquido, volume 3D
+- **Source**: the input and the music profile.
+- **Audio**: sensitivity, noise gate and auto level. They decide *when* and *how much* the sand moves.
+- **Analysis**: which pattern appears and when it changes.
+- **Matter**: grains, liquid or 3D volume, and how they move.
+- **Look**: theme, glow, trails and pulse.
+- **Lights**: moving lights, light rays, glowing rim and flash.
 
-Scheda «Materia», tasto `M`. La figura viene sempre dagli stessi modi di vibrazione: cambia che cosa la rende visibile.
+Hover a control, or focus it with the keyboard, and a card beside the panel explains what it changes and
+what happens at either end. The line at the top of each tab shows the live value its controls act on, with a
+dot that flashes on the beat.
 
-- **Granelli**: sabbia o polvere sul piatto quadrato, circolare o triangolare. Due comandi cambiano il mezzo
-  e i granelli:
-  - **Viscosità** (aria → acqua → olio → miele). In aria la sabbia salta dove il piatto vibra e ricade sulle
-    linee ferme. In un liquido non salta: la spingono la pressione dell'onda (forza di radiazione acustica) e
-    piccoli vortici che girano in verso opposto nelle zone + e − (streaming acustico). Nel miele tutto rallenta.
-    Nella simulazione la figura resta la stessa e cambia il modo in cui ci si arriva. Su un piatto vero il
-    liquido aggiunge massa e abbassa le frequenze di risonanza: la stessa nota accende un altro modo.
-  - **Peso**. I granelli pesanti vanno sulle linee ferme (nodi); la polvere leggera fa il contrario e si
-    raccoglie dove il piatto vibra di più (ventri), come notò Faraday nel 1831 con la polvere di licopodio,
-    trascinata dalle correnti d'aria. A metà strada i granelli non vanno da nessuna parte.
-  - **Semplificazione.** Nella simulazione i granelli pesanti vanno sui nodi a ogni viscosità. Negli
-    esperimenti con un piatto immerso in un liquido (membrane di silicio e microsfere, Vuillermet e altri,
-    *Phys. Rev. Lett.* 116, 184501, 2016) lo streaming porta le particelle sui ventri: la figura si inverte.
-    Per vederla, porta il peso sul negativo.
-- **Liquido**: un velo di liquido nel piatto (mercurio con il tema Sabbia, acqua scura con Neon, oro liquido con
-  Oro, latte con Inchiostro). Sopra ci sono cinque anelli di LED: ogni anello si riflette dove la superficie ha
-  una certa pendenza, e le linee luminose sono curve di pendenza costante, come nelle foto di cymatics.
-  L'onda «respira» a tempo, con il massimo sui colpi di cassa. La viscosità smorza le increspature più fitte.
-- **Volume 3D**: particelle sospese in un cubo di fluido. Un'onda stazionaria in un volume non ha linee ma
-  superfici ferme, e le particelle pesanti ci si raccolgono sopra. La camera gira lentamente attorno al cubo.
-  Il **piano di taglio** attraversa il cubo e accende le particelle vicine: la sezione delle superfici è
-  fatta di linee, simili alla figura su un piatto. Usa il doppio dei granelli (almeno 120k). Richiede la
-  simulazione sulla GPU; con `?cpu` si vedono i granelli.
+A changed value gets a dot, a gold slider and an arrow that undoes it. Double-clicking the slider also
+undoes it. Each tab counts its changed values and has a button that resets them all. A control's reference
+value is the active profile's, or the default if the profile doesn't set it. Less common controls sit in a
+collapsed **Advanced** section. Settings are saved in the browser's `localStorage`.
 
-### Piatto, volume e terza dimensione
+## Matter
 
-Le figure di un piatto non sono sezioni di forme 3D. Il piatto è un oggetto praticamente bidimensionale:
-vibra su e giù, fuori dal proprio piano, e la figura descrive come si muove tutta la sua superficie. Le linee
-nodali sono i punti del piatto che restano fermi. La sabbia è solo un tracciante: si ferma dove il piatto non
-la lancia.
+The pattern always comes from the same vibration modes. Matter changes what makes it visible.
 
-Il corrispettivo in 3D è un'onda stazionaria dentro un volume: l'aria di una stanza o l'acqua di una vasca.
-Lì i punti fermi formano superfici. Se le si taglia con un piano si ottengono linee che ricordano le figure
-di Chladni, e che cambiano mentre il piano si sposta. È quello che mostra il volume 3D. Nel cubo i modi sono
-`cos(aπx)·cos(bπy)·cos(cπz)`. Sommando le permutazioni di (a, b, c), che hanno la stessa frequenza, le
-superfici si curvano: il modo (0, 0, 1) dà `cos πx + cos πy + cos πz = 0`, simile alla superficie P di Schwarz.
+- **Grains**: sand or powder on a square, circular or triangular plate.
+  - *Medium viscosity* goes from air to honey. In air the sand bounces off the moving parts of the plate. In
+    a liquid it is pushed by acoustic radiation pressure and streaming vortices instead.
+  - A negative *Grain weight* turns sand into light powder, which collects on the antinodes, as Faraday saw
+    in 1831.
+- **Liquid**: a thin layer of liquid lit by five LED rings. Each ring is reflected where the surface has one
+  exact slope, so the bright lines are curves of constant slope, as in cymatics photos. The theme sets the
+  liquid: mercury with Sand, dark water with Neon, molten gold with Gold.
+- **3D volume**: particles suspended in a cube of fluid. A standing wave in a volume has still *surfaces*
+  rather than lines, and heavy particles collect on them. The *Slice plane* lights up a cross-section of
+  those surfaces, which looks like a plate pattern. This mode needs the GPU simulation.
 
-## Luci di scena
+A plate pattern is not a slice of a 3D shape. The plate is practically two-dimensional and moves up and down,
+out of its own plane. Its 3D counterpart is a standing wave inside a volume, such as the air in a room, and
+that is what the 3D mode shows.
 
-Scheda «Luci». Sono solo effetti di immagine, pensati per proiettare al buio dietro a chi suona, e seguono il
-tempo stimato dai colpi di cassa (la riga «Adesso» mostra i BPM).
+The simulation simplifies one thing. Here heavy grains always settle on the nodes. In experiments with plates
+under a liquid, acoustic streaming carries particles to the antinodes instead, which inverts the pattern
+(Vuillermet et al., *Phys. Rev. Lett.* 116, 184501, 2016). Set a negative weight to see it.
 
-- **Luci mobili**: tre fari colorati che fanno un passo a ogni beat, come teste mobili, e colorano la figura
-  dove passano. I colori seguono il tema: su Neon girano lentamente (un giro ogni 7 minuti), su Spettro seguono
-  la nota.
-- **Raggi di luce**: fasci che partono dalla figura verso l'esterno; sui colpi si allungano.
-- **Bordo luminoso**: il contorno del piatto diventa una striscia di LED con tratti che corrono a tempo.
-- **Lampo sui colpi**: l'immagine si schiarisce per un attimo. Morbido: non arriva al bianco e non è uno
-  stroboscopio.
-- **Piatto e sfondo**: a 0 resta solo la figura nel nero, così il proiettore non disegna un rettangolo grigio
-  sul muro.
+## How it works
 
-Con il tema Inchiostro (sfondo chiaro) le luci di scena non hanno effetto.
+- **Plate modes** (`js/modes.js`):
+  - free-edge square: `cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)`;
+  - circle: `J_n(αr)·cos(nθ)`;
+  - equilateral triangle: Lamé modes.
 
-## Comandi
+  Modes are sorted by natural frequency and spread on a log scale between the lowest and highest frequency.
+  That works out to roughly one mode per semitone, so higher notes give denser patterns.
+- **Analysis** (`js/analysis.js`):
+  - An 8192-point FFT feeds a logarithmic filter bank.
+  - The most *salient* bands win, judged against their own recent average, so a held bass note doesn't
+    lock the pattern in place.
+  - A separate kick detector, with a 150 Hz low-pass and an adaptive threshold, times the pattern changes
+    and the lights.
+- **Grains** (`js/gpusim.js`, with a CPU fallback in `js/sim.js`): up to ~260k grains simulated on the GPU,
+  one float texel each. Each grain gets random kicks in proportion to the local vibration amplitude and
+  drifts toward the nodal lines. In silence it stays put.
+- **3D volume** (`js/volume.js`): positions and velocities live in two float textures, updated with MRT
+  ping-pong. The shader computes the field from the `cos·cos·cos` terms of the active modes.
+- **Rendering** (`js/render.js`, `js/lights.js`): WebGL2. Grains accumulate in a float buffer. Relief,
+  bloom, trails and a procedural metal plate are drawn on top. Light rays are a quarter-resolution radial
+  blur. Moving lights, rim and flash are added in the final composite.
 
-Sotto il pulsante della modalità live ci sono sei schede, nell'ordine della catena dal suono all'immagine.
-Dentro ogni scheda i comandi sono divisi in gruppi; le rifiniture più tecniche stanno chiuse in «Avanzate».
-Passando il mouse su un comando (o con il focus da tastiera) compare accanto al pannello, alla sua altezza,
-una scheda che spiega che cosa cambia e che cosa succede ai due estremi. La riga in cima a ogni scheda mostra
-dal vivo la grandezza su cui agiscono i comandi, con un pallino che lampeggia sui beat.
+## Troubleshooting
 
-- **Sorgente**: da dove arriva il suono (microfono, file, scheda, tono) e profilo musicale.
-- **Audio**: sensibilità, soglia di rumore (con calibrazione) e auto-livello. Decidono *quando* e *quanto*
-  la sabbia si muove, non quale figura appare.
-- **Analisi**: come sceglie la figura (metodo, reattività), quando cambia (a tempo o libera, durata delle
-  transizioni), figure e frequenze (intervallo, numero di modi). In «Avanzate»: modi sovrapposti, nitidezza
-  della scelta, enfasi sugli acuti.
-- **Materia**: granelli, liquido o volume 3D e forma del piatto; viscosità, peso, piano di taglio, numero di
-  granelli; agitazione, attrazione verso i nodi, scossa sui beat.
-- **Aspetto**: tema, bagliore, onde; dimensione del grano e scie; pulsazione sul beat e HUD.
-- **Luci**: luci mobili, raggi, bordo luminoso, lampo sui colpi; piatto e sfondo, battute della regia automatica.
+Under the source name, the HUD shows `fps · ms · max ms`: real frames per second, JavaScript time per frame,
+and the longest gap between two frames in the last 2 s.
 
-Un comando che non ha effetto con le impostazioni attuali (per esempio il peso dei granelli con il liquido)
-si riduce a una riga con il motivo.
+- **"below the gate"**: the level is under the noise gate. In the Audio tab, lower the gate, raise the
+  sensitivity, or use *Calibrate on silence*.
+- **Energy is high but the sand is still**: this is expected. The pattern has formed on the nodal lines,
+  which by definition don't move.
+- **The pattern doesn't follow the music**: raise *Reactivity to change* in the Analysis tab.
+- **The pattern is jittery and never forms**: pick a profile, or set *Pattern change* to 1 or 2 hits.
+- **Low fps, or a "max" in the hundreds of ms**: lower *Grains*, close heavy programs, and check that
+  Chrome uses hardware acceleration (`chrome://gpu`). The 3D volume and the light rays are the heaviest
+  parts.
 
-**Valori cambiati.** Ogni comando ha un valore di riferimento: quello del profilo di genere attivo, per ciò che
-il profilo regola, altrimenti il valore iniziale. Quando lo cambi compaiono un pallino a sinistra del nome,
-il valore e il cursore in oro e una freccia per tornare indietro (anche doppio clic sul cursore). Il numero
-sulla scheda dice quanti valori sono cambiati lì, e in fondo alla scheda «Ripristina i valori cambiati» li
-riporta tutti al riferimento. Tema, materia e forma sono scelte di scena e non contano. Un profilo di genere
-resta «ritoccato» finché almeno un suo valore è diverso.
+In the browser console, `sandviz.stats()` reports the current state. Add `?cpu` to the URL to force the CPU
+simulation.
 
-## Tasti
+## Project layout
 
-`H` pannello · `L` modalità live · `F` schermo intero · `Spazio` blocca la sabbia · `R` spargi la sabbia ·
-`S` salva PNG · `C` forma (quadrato, cerchio, triangolo) · `M` materia (granelli, liquido, volume 3D) ·
-`I` spettro e informazioni · `←` `→` profilo · `1`–`5` temi (Sabbia, Neon, Oro, Inchiostro, Spettro) ·
-`A` regia automatica (solo in modalità live)
-
-## Come funziona
-
-- **Modi del piatto** (`js/modes.js`):
-  - quadrato a bordi liberi: `cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)`;
-  - cerchio: `J_n(α·r)·cos(nθ)`, con α zero di `J_n'`;
-  - triangolo equilatero (modi di Lamé): `Σ cos(g·k · x)` (o `sin`) sulle 6 simmetrie g del triangolo, con k
-    sul reticolo generato dalle riflessioni sui lati. La derivata normale è nulla sui tre lati (bordo libero),
-    verificata numericamente a meno di 1e-11.
-
-  I modi sono ordinati per frequenza propria (n²+m², α² oppure |k|²) e distribuiti in scala logaritmica
-  tra *frequenza minima* e *massima*. Circa un semitono vale un modo: più acuto il suono, più fitta la figura.
-- **Analisi** (`js/analysis.js`): FFT a 8192 punti con un banco di filtri logaritmico. Vincono i modi
-  più *salienti* (fino a 3 sovrapposti): ogni banda è confrontata con la propria media degli ultimi
-  secondi, così un basso tenuto non blocca la figura e cambi di melodia e accordi la fanno muovere
-  (slider «Reattività ai cambiamenti»; a 0 vince semplicemente la banda più forte).
-  Ci sono isteresi e transizioni morbide.
-  In modalità *Nota dominante* si usa la fondamentale (Harmonic Product Spectrum).
-  Il livello passa per auto-guadagno e soglia di rumore (c'è il pulsante «Calibra sul silenzio»).
-  - **Beat.** La cassa ha un ramo a parte, con passa-basso a 150 Hz e inviluppo a blocchi di ~6 ms negli
-    ultimi ~90 ms. Un colpo è una salita rapida sopra una soglia adattiva; il riferimento non scende sotto la
-    media recente del basso, così i vuoti di un basso che batte (reese) non sembrano casse. Sui brani di prova
-    trova il 100% delle casse con 10–17 ms di ritardo a 60 fps e 27–33 ms a 20 fps. Gli altri attacchi
-    (rullante, accordi) arrivano dallo spectral flux.
-  - **Cambio di figura a tempo.** Tra un colpo e l'altro si accumulano i voti di ogni figura. Sul colpo (o
-    ogni 2 o 4) vince quella suonata di più, e la transizione breve la fa scattare a ritmo. Tra due cambi
-    passano almeno 0,25 s. Senza attacchi per 1,5 s la figura cambia comunque, ogni mezzo secondo per colpo
-    impostato.
-- **Sabbia** (`js/gpusim.js`, ripiego su CPU in `js/sim.js`): fino a ~260k granelli, simulati sulla GPU
-  (ogni granello è un texel di una texture float). Così la CPU resta libera anche quando il PC è carico.
-  Ogni granello riceve colpi casuali proporzionali all'ampiezza di vibrazione locale e scivola verso
-  le linee nodali. In silenzio la sabbia resta ferma.
-  Viscosità e peso cambiano salti, deriva e vortici con le stesse regole su GPU e CPU (`medium()` in
-  `js/sim.js`); a viscosità 0 e peso pieno la sabbia è identica a prima (verificato sul banco di prova).
-- **Volume 3D** (`js/volume.js`): posizione e velocità in due texture float (ping-pong con MRT); il campo si
-  calcola nello shader dai termini `cos·cos·cos` dei modi attivi.
-- **Rendering** (`js/render.js`): WebGL2. I granelli si accumulano in un buffer float (colore e copertura);
-  sopra ci sono rilievo e ombra dei mucchietti, bloom, scie e il piatto metallico procedurale. Il liquido è
-  un passaggio a schermo intero che legge u e il suo gradiente (texture a mezza precisione filtrata). I raggi
-  sono una sfocatura radiale a 1/4 di risoluzione; luci mobili, bordo e lampo sono nella composizione finale
-  (`js/lights.js` stima il tempo e muove le luci).
-
-Le impostazioni vengono salvate nel browser (`localStorage`). «Ripristina tutte le impostazioni» torna ai
-valori iniziali. Valori iniziali e profili stanno in `js/params.js`, comandi e testi d'aiuto in `js/schema.js`.
-
-## Se la sabbia va a scatti o sembra ferma
-
-Sotto il nome della sorgente l'HUD mostra `fps · ms · max ms`: fotogrammi al secondo reali, tempo di calcolo
-JavaScript per fotogramma e pausa più lunga tra due fotogrammi negli ultimi 2 s.
-
-- **«energia»** è quanto il suono scuote la sabbia: allo 0% la sabbia è ferma. Se l'energia è alta e la
-  sabbia è ferma, è normale: la figura è già formata e sta sulle linee nodali, che per definizione non vibrano.
-  Si riforma quando cambia l'etichetta «modo».
-- **Scritta «sotto soglia»**: il livello è sotto la soglia di rumore. Abbassa la soglia o alza la sensibilità (scheda Audio).
-- **fps bassi o «max» di centinaia di ms**: il PC (o la GPU) non sta al passo. Riduci i granelli o chiudi i
-  processi pesanti; in WSL2 la CPU è condivisa con Windows. Controlla anche che Chrome usi l'accelerazione
-  hardware (`chrome://gpu`).
-- **Figura che non cambia con la musica**: alza «Reattività ai cambiamenti» (scheda Analisi).
-- **Figura nervosa, che non riesce a formarsi**: scegli un profilo, oppure metti «Cambio di figura» a 1 o
-  2 colpi (scheda Analisi).
-- **Va a scatti solo con Volume 3D o con i raggi**: il volume simula il doppio dei granelli e calcola il campo
-  per ognuno; abbassa «Granelli». Con i raggi, abbassa «Raggi di luce» e «Bagliore». Le prestazioni su una
-  GPU vera non sono state misurate.
-
-Dalla console del browser è disponibile `sandviz.stats()`; con `?cpu` nell'URL si forza la simulazione su CPU.
+```
+index.html       page, panel markup, startup error overlay
+style.css        styles
+js/main.js       panel, help card, live mode, autopilot, main loop
+js/schema.js     controls and help texts
+js/params.js     defaults and music profiles
+js/audio.js      sound sources
+js/analysis.js   FFT analysis, pattern choice, beat detection
+js/modes.js      plate vibration modes
+js/gpusim.js     GPU grain simulation (CPU fallback: js/sim.js)
+js/volume.js     3D volume
+js/render.js     WebGL2 rendering
+js/lights.js     tempo estimate and stage lights
+serve.py         no-cache static server, started by start.sh
+```

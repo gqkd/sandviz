@@ -1,5 +1,5 @@
-// Renderer WebGL2: granelli accumulati in un buffer float (colore + copertura),
-// bloom a 1/4 di risoluzione, scie, e composizione finale con il piatto procedurale.
+// WebGL2 renderer: grains accumulated in a float buffer (color + coverage),
+// bloom at 1/4 resolution, trails, and final compositing with the procedural plate.
 
 import { G } from './modes.js';
 import { SHAPE_ID } from './sim.js';
@@ -18,7 +18,7 @@ vec3 getP(){
   return vec3(s.xy, length(s.zw)*60.0);
 }`;
 
-// colore di un granello per tema (seme casuale, velocità 0..1); usato anche dal volume 3D
+// grain color per theme (random seed, speed 0..1); also used by the 3D volume
 export const GRAIN_COLOR = `
 uniform int uTheme;
 uniform float uHue;
@@ -29,19 +29,19 @@ vec3 hsv(float h, float s, float v){
 }
 vec3 grainColor(vec2 aSeed, float sp){
   vec3 c;
-  if (uTheme == 0) {            // sabbia
+  if (uTheme == 0) {            // sand
     c = mix(vec3(0.96,0.88,0.70), vec3(0.80,0.64,0.42), aSeed.x);
     c *= 0.82 + 0.3*aSeed.y;
-    if (aSeed.x > 0.93) c *= 0.45;          // granelli minerali scuri
+    if (aSeed.x > 0.93) c *= 0.45;          // dark mineral grains
   } else if (uTheme == 1) {     // neon
     c = hsv(0.53 + 0.32*sp + 0.06*(aSeed.x-0.5), 0.8 - 0.3*sp, 1.0);
-  } else if (uTheme == 2) {     // oro
+  } else if (uTheme == 2) {     // gold
     c = mix(vec3(1.0,0.80,0.42), vec3(0.86,0.52,0.18), aSeed.x);
     float sparkle = step(0.992, fract(aSeed.y*91.7 + uTime*0.35 + aSeed.x*3.0));
     c *= 0.8 + 0.4*sp + sparkle*3.5;
-  } else if (uTheme == 3) {     // inchiostro
+  } else if (uTheme == 3) {     // ink
     c = mix(vec3(0.07,0.07,0.09), vec3(0.22,0.14,0.12), aSeed.x*aSeed.x);
-  } else {                      // spettro: colore della nota
+  } else {                      // spectrum: note color
     c = hsv(uHue + 0.07*(aSeed.x-0.5), 0.85 - 0.55*sp, 1.0);
   }
   return c;
@@ -113,9 +113,9 @@ void main(){
   o = vec4(c, 1.0);
 }`;
 
-// contorno del piatto come distanza con segno (negativa dentro), in unità di piatto
+// plate outline as a signed distance (negative inside), in plate units
 const SDF = `
-// triangolo equilatero centrato sul proprio baricentro, mezzo lato r (Inigo Quilez)
+// equilateral triangle centered on its centroid, half side r (Inigo Quilez)
 float sdTri(vec2 p, float r){
   const float k = 1.7320508;
   p.x = abs(p.x) - r;
@@ -127,7 +127,7 @@ float sdTri(vec2 p, float r){
 float sdPlate(vec2 p){
   if (uShape == 1) return length(p) - 1.0;
   if (uShape == 2) {
-    // lato 2, vertici (±1, -√3/2) e (0, √3/2): il baricentro è a y = -√3/6
+    // side 2, vertices (±1, -√3/2) and (0, √3/2): the centroid is at y = -√3/6
     const float r = 0.035;
     return sdTri(p - vec2(0.0, -0.2886751), 1.0 - r*1.7320508) - r;
   }
@@ -135,17 +135,17 @@ float sdPlate(vec2 p){
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }`;
 
-// Superficie liquida (cymatics): un velo di liquido nel piatto, che oscilla con la figura scelta.
-// L'altezza è u·ampiezza·cos(fase); la luce arriva da tre anelli di LED sopra il liquido e dalle
-// luci mobili. Un anello si riflette dove la pendenza ha un valore preciso: le linee luminose sono
-// curve di pendenza costante, che si allargano e si stringono mentre la superficie oscilla.
+// Liquid surface (cymatics): a thin film of liquid in the plate, oscillating with the chosen pattern.
+// Height is u·amplitude·cos(phase); light comes from five LED rings above the liquid and from the
+// moving lights. A ring is reflected where the slope has one exact value: the bright lines are
+// curves of constant slope, which widen and narrow as the surface oscillates.
 const LIQ_FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D uFieldF;   // RGB16F: u, du/dx, du/dy
 uniform vec2 uCenter;
 uniform float uHalf;
 uniform int uShape;
-uniform float uSlope;        // pendenza = uSlope·∇u
+uniform float uSlope;        // slope = uSlope·∇u
 uniform float uVisc;
 uniform float uSpin;
 uniform float uLights;
@@ -164,15 +164,15 @@ void main(){
   if (sd > px) { o = vec4(0.0); return; }
   vec3 f = texture(uFieldF, p*0.5 + 0.5).xyz;
   vec2 sl = uSlope*f.yz;
-  // viscosità: le pendenze forti (increspature fitte) si smorzano di più
+  // viscosity: steep slopes (dense ripples) are damped more
   sl /= 1.0 + uVisc*length(sl)*2.5;
-  // menisco: il liquido risale lungo il bordo
+  // meniscus: the liquid creeps up along the edge
   float men = exp(sd/0.03);
   vec3 n = normalize(vec3(-sl, 1.0) + vec3(0.0, 0.0, 0.0));
   vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
   float th = acos(clamp(R.z, -1.0, 1.0));
   float az = atan(R.y, R.x);
-  // cinque anelli di LED tra 12° e 69° dalla verticale, divisi in segmenti che ruotano
+  // five LED rings between 12° and 69° from vertical, split into rotating segments
   vec3 env = vec3(0.0);
   float sharp = mix(0.02, 0.055, uVisc);
   for (int i = 0; i < 5; i++) {
@@ -181,14 +181,14 @@ void main(){
     float seg = 0.55 + 0.45*cos(az*6.0 - uSpin*(mod(fi, 2.0) < 0.5 ? 1.0 : -1.0));
     env += uLCol[i - 3*(i/3)]*exp(-d*d)*seg*(1.8 - 0.22*fi);
   }
-  // luci mobili: riflessi speculari che corrono sulle pendenze rivolte verso la luce
+  // moving lights: specular highlights running over the slopes that face the light
   for (int i = 0; i < 3; i++) {
     vec3 L = normalize(vec3(uLPos[i]*1.1, 0.7));
     float sp = pow(max(dot(R, L), 0.0), mix(300.0, 70.0, uVisc));
     env += uLCol[i]*sp*2.4*uLights;
   }
-  // luce zenitale tenue (creste e avvallamenti, pendenza zero) e luce chiave larga da sinistra in alto:
-  // dà volume alle onde anche fuori dagli anelli
+  // faint zenith light (crests and troughs, zero slope) and a broad key light from the upper left:
+  // gives the waves depth even outside the rings
   env += vec3(0.9, 0.92, 1.0)*exp(-th*th/0.002)*0.03;
   env += vec3(0.85, 0.88, 0.95)*pow(max(dot(R, normalize(vec3(-0.45, 0.55, 0.7))), 0.0), 10.0)*0.22*uMetal;
   float fres = 0.04 + 0.96*pow(1.0 - n.z, 5.0);
@@ -196,7 +196,7 @@ void main(){
   col *= 1.0 - men*0.55;
   col += men*0.15*(uLCol[0] + uLCol[1])*0.5;
   if (uInk == 1) {
-    // Inchiostro: latte con riflessi scuri
+    // Ink: milk with dark reflections
     float k = clamp(dot(env, vec3(0.33)), 0.0, 1.2);
     col = uDeep*(0.92 + 0.08*n.z) - vec3(0.55, 0.5, 0.42)*k;
   }
@@ -204,7 +204,7 @@ void main(){
   o = vec4(max(col, 0.0)*a, a)*uOut;
 }`;
 
-// raggi di luce: sfocatura radiale verso il centro del piatto, a 1/4 di risoluzione
+// light rays: radial blur toward the plate center, at 1/4 resolution
 const RAYS_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -280,9 +280,9 @@ void main(){
   float px = 1.0/uHalf;
   float sd = sdPlate(p);
   float inside = 1.0 - smoothstep(-px, px, sd);
-  float dark = 1.0 - uLight;          // le luci colorate valgono solo sui temi scuri
+  float dark = 1.0 - uLight;          // colored lights only apply to dark themes
 
-  // luci mobili: tre macchie colorate sul piatto
+  // moving lights: three colored spots on the plate
   vec3 Lc = vec3(0.0);
   float pool[3];
   for (int i = 0; i < 3; i++) {
@@ -291,7 +291,7 @@ void main(){
     Lc += uLCol[i]*pool[i];
   }
 
-  // sfondo
+  // background
   float vg = length((fc/uRes - 0.5)*vec2(uRes.x/uRes.y, 1.0));
   vec3 col = mix(uBg1, uBg0, smoothstep(0.0, 0.9, vg));
   if (uMode != 2) {
@@ -300,7 +300,7 @@ void main(){
   }
 
   if (uMode == 0) {
-    // piatto
+    // plate
     vec3 pl = mix(uPlate1, uPlate0, clamp(0.55 + 0.3*p.y - 0.12*p.x, 0.0, 1.0));
     float br;
     if (uShape == 1) { float a = atan(p.y, p.x); br = vnoise(vec2(a*5.0, length(p)*uHalf*0.55)); }
@@ -315,14 +315,14 @@ void main(){
       float line = 1.0 - min(min(gld.x, gld.y), 1.0);
       pl += uWaveCol*line*uGrid*0.05;
     }
-    // bordo smussato e luce di taglio
+    // beveled edge and raking light
     vec2 e = vec2(px*2.0, 0.0);
     vec2 sg = vec2(sdPlate(p+e.xy) - sdPlate(p-e.xy), sdPlate(p+e.yx) - sdPlate(p-e.yx));
     sg /= max(length(sg), 1e-6);
     float bevel = smoothstep(-0.035, 0.0, sd);
     pl += bevel*dot(sg, normalize(vec2(-0.6, 0.8)))*(uLight > 0.5 ? 0.04 : 0.09);
 
-    // onde: ampiezza di vibrazione e curve di livello
+    // waves: vibration amplitude and contour lines
     float u = texture(uField, p*0.5 + 0.5).r*2.0 - 1.0;
     float au = abs(u);
     float cs = u*5.0; float cw = fwidth(cs);
@@ -331,20 +331,20 @@ void main(){
     float ov = (au*au*0.55 + contour*0.22*au)*uWave*(0.2 + 0.8*uLevel);
     if (uLight > 0.5) pl = mix(pl, uWaveCol, clamp(ov, 0.0, 1.0)*0.55);
     else pl += uWaveCol*ov;
-    pl += Lc*0.2;                      // le luci sul metallo del piatto
+    pl += Lc*0.2;                      // the lights on the plate metal
 
     col = mix(col, pl, inside);
     float rim = exp(-abs(sd)/(1.2*px));
     col += rim*(uLight > 0.5 ? 0.04 : 0.12);
   }
-  // piatto visibile: a 0 resta il nero, per il proiettore
+  // plate visibility: at 0 only black remains, for the projector
   if (uLight < 0.5) col *= uPlateVis;
 
-  // contenuto: granelli (accumulati) o liquido o volume
+  // content: grains (accumulated), liquid or volume
   ivec2 ic = ivec2(fc);
   vec4 acc = texelFetch(uAccum, ic, 0)*uAccumScale;
   if (uMode == 1) {
-    // liquido: già illuminato nel suo passaggio, qui solo l'esposizione e il bordo del recipiente
+    // liquid: already lit in its own pass, here only the exposure and the container rim
     vec3 lq = 1.0 - exp(-acc.rgb*1.15);
     if (uLight > 0.5) lq = acc.rgb;
     float inl = 1.0 - smoothstep(-px, px, sd);
@@ -363,7 +363,7 @@ void main(){
     float lit = clamp(dot(n, normalize(vec3(-0.5, 0.6, 0.65))), 0.0, 1.0);
     vec3 g0 = grain;
     grain *= (0.6 + 0.55*lit)*(1.0 - 0.4*uLights*dark);
-    // luci colorate radenti: illuminano il rilievo della sabbia dal lato della luce
+    // grazing colored lights: they light the sand relief from the light's side
     for (int i = 0; i < 3; i++) {
       vec3 l = normalize(vec3(uLPos[i] - p, 0.45));
       grain += g0*uLCol[i]*pool[i]*(0.35 + 1.3*max(dot(n, l), 0.0));
@@ -372,13 +372,13 @@ void main(){
   } else {
     vec3 sg = 1.0 - exp(-acc.rgb*uExposure);
     float lum = dot(sg, vec3(0.3, 0.5, 0.2));
-    // le luci colorano la figura dove passano; fuori dalle macchie la figura si abbassa un po'
+    // the lights tint the pattern where they pass; outside the spots the pattern dims a little
     col += sg*(1.0 - 0.45*uLights*dark) + lum*Lc*1.7;
   }
   col += texture(uBloom, vUv).rgb*uBloomStr;
   col += texture(uRays, vUv).rgb*uRaysStr;
 
-  // bordo luminoso: una striscia di luce lungo il contorno, con tratti che corrono a tempo
+  // glowing rim: a strip of light along the outline, with dashes running in time
   if (uMode != 2 && uRim > 0.0) {
     float ang = atan(p.y, p.x)/6.2831853 + 0.5;
     float ch = 0.5 + 0.5*cos(6.2831853*(ang*4.0 - uRimPhase*0.5));
@@ -391,7 +391,7 @@ void main(){
     col += rc*(core*0.9 + halo*0.3)*ri;
   }
 
-  // lampo sui colpi: tutta l'immagine si schiarisce per un attimo (mai fino al bianco)
+  // flash on hits: the whole image brightens for a moment (never all the way to white)
   vec3 Lavg = (uLCol[0] + uLCol[1] + uLCol[2])/3.0;
   float fl = uFlash*uKick*dark;
   col *= 1.0 + fl*0.5;
@@ -404,7 +404,7 @@ void main(){
 
 export const THEMES = {
   sand: {
-    idx: 0, name: 'Sabbia', bg0: '#08090b', bg1: '#1b1e22', plate0: '#3a3f45', plate1: '#1c1f23',
+    idx: 0, name: 'Sand', bg0: '#08090b', bg1: '#1b1e22', plate0: '#3a3f45', plate1: '#1c1f23',
     wave: [0.95, 0.62, 0.3], metal: 1, grid: 0, opaque: 1, light: 0, densK: 0.9, shadow: 0.6,
     exposure: 0.3, bloom: 0.12, gain: 1, liq: [0.075, 0.08, 0.09], liqMetal: 1,
   },
@@ -414,24 +414,24 @@ export const THEMES = {
     exposure: 0.32, bloom: 1.0, gain: 1, liq: [0.008, 0.01, 0.028], liqMetal: 0.35,
   },
   gold: {
-    idx: 2, name: 'Oro', bg0: '#040303', bg1: '#130f0b', plate0: '#17130f', plate1: '#070605',
+    idx: 2, name: 'Gold', bg0: '#040303', bg1: '#130f0b', plate0: '#17130f', plate1: '#070605',
     wave: [1.0, 0.55, 0.18], metal: 0.45, grid: 0, opaque: 0, light: 0, densK: 1, shadow: 0,
     exposure: 0.35, bloom: 0.8, gain: 1, liq: [0.1, 0.06, 0.015], liqMetal: 1,
   },
   ink: {
-    idx: 3, name: 'Inchiostro', bg0: '#bdb4a3', bg1: '#ddd6c8', plate0: '#f6f1e6', plate1: '#e6dfd0',
+    idx: 3, name: 'Ink', bg0: '#bdb4a3', bg1: '#ddd6c8', plate0: '#f6f1e6', plate1: '#e6dfd0',
     wave: [0.25, 0.42, 0.7], metal: 0, grid: 0, opaque: 1, light: 1, densK: 1.0, shadow: 0.22,
     exposure: 0.3, bloom: 0, gain: 1, liq: [0.95, 0.93, 0.88], liqMetal: 0,
   },
   spectrum: {
-    idx: 4, name: 'Spettro', bg0: '#030305', bg1: '#0d0d14', plate0: '#111119', plate1: '#050507',
+    idx: 4, name: 'Spectrum', bg0: '#030305', bg1: '#0d0d14', plate0: '#111119', plate1: '#050507',
     wave: null, metal: 0.3, grid: 0, opaque: 0, light: 0, densK: 1, shadow: 0,
     exposure: 0.34, bloom: 1.0, gain: 1, liq: [0.01, 0.01, 0.018], liqMetal: 0.4,
   },
 };
 
 export const MODE_ID = { grains: 0, liquid: 1, volume: 2 };
-// effetti spenti (per chi chiama render senza luci)
+// effects off (for callers that render without lights)
 const NOFX = {
   rays: 0, lights: 0, flash: 0, rim: 0, plate: 1, kick: 0, rimPhase: 0,
   lpos: new Float32Array(6), lcol: new Float32Array(9),
@@ -457,7 +457,7 @@ export class Renderer {
       antialias: false, alpha: false, depth: false, stencil: false,
       premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance',
     });
-    if (!gl) throw new Error('WebGL2 non disponibile in questo browser.');
+    if (!gl) throw new Error('WebGL2 is not available in this browser.');
     this.gl = gl;
     this.floatOK = !!gl.getExtension('EXT_color_buffer_float');
     gl.getExtension('EXT_float_blend');
@@ -471,7 +471,7 @@ export class Renderer {
     this.pBlur = this._prog(FS_VERT, BLUR_FRAG);
     this.pRays = this._prog(FS_VERT, RAYS_FRAG);
     this.pLiq = this._prog(FS_VERT, LIQ_FRAG);
-    // campo con segno e gradiente in mezza precisione filtrabile (per il liquido)
+    // signed field and gradient in filterable half precision (for the liquid)
     this.fieldF = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.fieldF);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB16F, G, G, 0, gl.RGB, gl.FLOAT, new Float32Array(G * G * 3));
@@ -482,7 +482,7 @@ export class Renderer {
 
     this.emptyVao = gl.createVertexArray();
 
-    // particelle
+    // particles
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     this.posBuf = gl.createBuffer();
@@ -498,7 +498,7 @@ export class Renderer {
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 8, 0);
     gl.bindVertexArray(null);
-    // VAO per la simulazione su GPU: solo il seme, le posizioni arrivano dalla texture di stato
+    // VAO for the GPU simulation: seed only, positions come from the state texture
     this.vaoGpu = gl.createVertexArray();
     gl.bindVertexArray(this.vaoGpu);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.seedBuf);
@@ -506,7 +506,7 @@ export class Renderer {
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 8, 0);
     gl.bindVertexArray(null);
 
-    // texture del campo
+    // field texture
     this.fieldTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.fieldTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -528,7 +528,7 @@ export class Renderer {
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
       const log = gl.getShaderInfoLog(s);
-      throw new Error('Errore shader: ' + log);
+      throw new Error('Shader error: ' + log);
     }
     return s;
   }
@@ -539,7 +539,7 @@ export class Renderer {
     gl.attachShader(p, this._shader(gl.VERTEX_SHADER, vs));
     gl.attachShader(p, this._shader(gl.FRAGMENT_SHADER, fs));
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Errore link: ' + gl.getProgramInfoLog(p));
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Link error: ' + gl.getProgramInfoLog(p));
     const loc = {};
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) {
@@ -599,14 +599,14 @@ export class Renderer {
     const th = THEMES[S.theme] || THEMES.sand;
     const accScale = this.floatOK ? 1 : 8;
 
-    // campo
+    // field
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.fieldTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, G, G, gl.RED, gl.UNSIGNED_BYTE, S.fieldTex);
 
     const fx = S.fx || NOFX;
-    // 1a) liquido: la superficie illuminata va nel buffer al posto dei granelli
+    // 1a) liquid: the lit surface goes into the buffer instead of the grains
     if (S.medium === 'liquid') {
       this._liquid(S, th, fx, accScale);
       this.clearNext = true;
@@ -647,7 +647,7 @@ export class Renderer {
 
   _grains(S, th, accScale, vol) {
     const gl = this.gl;
-    // 1) accumulo dei granelli
+    // 1) grain accumulation
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.accum.fbo);
     gl.viewport(0, 0, this.w, this.h);
     const fade = S.trails > 0 ? Math.min(0.97, S.trails) : 0;
@@ -666,7 +666,7 @@ export class Renderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     if (vol) {
-      // volume 3D: particelle in prospettiva, spigoli del cubo e contorno del piano di taglio
+      // 3D volume: particles in perspective, cube edges and slice plane outline
       S.res = [this.w, this.h];
       S.seedVao = this.vaoGpu;
       vol.draw(S, th, (th.gain * (1 - fade)) / accScale);
@@ -702,7 +702,7 @@ export class Renderer {
 
   _post(S, th, fx, accScale) {
     const gl = this.gl;
-    // 2) bloom e raggi di luce (entrambi dall'immagine ridotta a 1/4)
+    // 2) bloom and light rays (both from the image downscaled to 1/4)
     const dark = th.light ? 0 : 1;
     const bloomStr = th.bloom * S.bloom;
     const raysStr = dark * fx.rays * (0.55 + 0.9 * fx.kick) * (th.opaque ? 0.8 : 1.25);
@@ -742,7 +742,7 @@ export class Renderer {
       }
     }
 
-    // 3) composizione
+    // 3) compositing
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.w, this.h);
     const c = this.pFS;

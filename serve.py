@@ -1,7 +1,7 @@
-"""Server statico per Sandviz, come `python3 -m http.server`, ma senza cache.
+"""Static server for Sandviz, like `python3 -m http.server`, but without caching.
 
-Senza `Cache-Control: no-store` il browser può tenere in memoria i file JavaScript di una versione
-precedente e mescolarli con quelli nuovi: la pagina allora resta ferma alla schermata iniziale.
+Without `Cache-Control: no-store` the browser may keep in memory the JavaScript files of a previous
+version and mix them with the new ones: the page then stays stuck on the start screen.
 """
 import http.server
 import socket
@@ -17,7 +17,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 class DualStack(http.server.ThreadingHTTPServer):
-    # IPv6 e IPv4 insieme, come `python3 -m http.server` (localhost da Windows arriva in WSL in tutti e due i modi)
+    # IPv6 and IPv4 together, like `python3 -m http.server` (localhost from Windows reaches WSL both ways)
     address_family = socket.AF_INET6
 
     def server_bind(self):
@@ -38,7 +38,7 @@ def main():
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            print('\nSandviz fermato.')
+            print('\nSandviz stopped.')
 
 
 if __name__ == '__main__':
